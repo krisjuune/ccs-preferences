@@ -31,7 +31,17 @@ baseline_level_names <- c(
 
 # ---- load data ----
 
-theta <- read_csv("output/data/posteriors_theta.csv")
+theta <- read_csv("output/data/posteriors_theta.csv", show_col_types = FALSE)
+# per-country total utilities (at the country's mean values) and the
+# within-country evaluation points used for the predictions
+country_u <- read_csv("output/data/posteriors_country_total.csv", show_col_types = FALSE) |>
+  filter(model == "hybrid", framing == "average") |>
+  select(country, level, chain, draw, u = value)
+eval_pts <- read_csv("output/predictions/evaluation_points.csv", show_col_types = FALSE) |>
+  select(dim, country, point, z_latent) |>
+  pivot_wider(names_from = point, values_from = z_latent)
+country_shapes <- unlist(plt$country_shapes)   # China filled, Switzerland hollow
+country_labels <- c(china = "China", switzerland = "Switzerland")
 
 # ---- attribute setup (shared with other plot scripts) ----
 
@@ -104,15 +114,30 @@ dim_labels <- c(
 
 # ---- prepare data ----
 
+# Probability scale: for each country, level and value dimension (per draw),
+# the change in P(choose a profile with this level over an otherwise
+# identical profile with the reference level) between a respondent at the
+# country's 10th and 90th percentile of the value, other values at the
+# country mean:
+#   dP = logistic(u + theta * (z_90 - z_mean)) - logistic(u + theta * (z_10 - z_mean))
+# u = the level's total utility at the country mean (as in the attribute
+# figure); evaluation points = posterior medians (evaluation_points.csv).
+# Vicinity levels are for domestic CO2 (reference coding).
 plot_data <- theta |>
-  filter(model == "hybrid") |>
-  filter(level %in% names(level_display)) |>
+  filter(model == "hybrid", level %in% names(level_display),
+         !level %in% baseline_level_names) |>
+  rename(theta = value) |>
+  inner_join(country_u, by = c("level", "chain", "draw"), relationship = "many-to-many") |>
+  left_join(eval_pts, by = c("dim", "country")) |>
   mutate(
-    level_base = factor(level, levels = y_struct$levels),
-    attribute  = sapply(level, get_attribute),
-    dim        = factor(dim, levels = dim_order),
-    dim_label  = factor(dim_labels[dim], levels = unname(dim_labels))
-  )
+    value         = 100 * (plogis(u + theta * (high - mean)) - plogis(u + theta * (low - mean))),
+    level_base    = factor(level, levels = y_struct$levels),
+    attribute     = sapply(level, get_attribute),
+    dim           = factor(dim, levels = dim_order),
+    dim_label     = factor(dim_labels[dim], levels = unname(dim_labels)),
+    country_label = factor(country_labels[country], levels = unname(country_labels))
+  ) |>
+  select(level_base, attribute, dim, dim_label, country_label, chain, draw, value)
 
 header_rows <- crossing(
   tibble(
@@ -128,7 +153,8 @@ header_rows <- crossing(
   ),
   dim       = factor(dim_order, levels = dim_order),
   dim_label = factor(unname(dim_labels), levels = unname(dim_labels))
-)
+) |>
+  mutate(country_label = factor("China", levels = unname(country_labels)))
 
 plot_data <- bind_rows(plot_data, header_rows) |>
   mutate(level_base = factor(level_base, levels = y_struct$levels))
@@ -143,39 +169,54 @@ baseline_df <- if (coding == "reference_level") {
     tibble(
       dim       = factor(dim_order, levels = dim_order),
       dim_label = factor(unname(dim_labels), levels = unname(dim_labels))
-    )
+    ),
+    tibble(country_label = factor(unname(country_labels), levels = unname(country_labels)))
   )
 } else NULL
 
 # ---- plot ----
 
-ggplot(plot_data, aes(x = value, y = level_base, fill = dim, colour = dim)) +
+dodge <- position_dodgejust(width = 0.7)
+
+ggplot(plot_data, aes(x = value, y = level_base, fill = dim, colour = dim,
+                      shape = country_label, group = fct_rev(country_label))) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey40", linewidth = 0.5) +
   stat_halfeye(
     slab_alpha     = slab_alpha,
     point_size     = point_size,
+    point_fill     = "white",
+    stroke         = 1.3,
     .width         = ci_width,
     point_interval = median_hdi,
     slab_colour    = NA,
+    scale          = 0.45,
+    position       = dodge,
     na.rm          = TRUE
   ) +
-  geom_vline(xintercept = 0, linetype = "dashed", color = "grey40", linewidth = 0.5) +
   {if (!is.null(baseline_df))
     geom_point(
       data  = baseline_df,
-      aes(x = 0, y = level_base, colour = dim),
-      size  = point_size, shape = 19, na.rm = TRUE,
-      inherit.aes = FALSE
+      aes(x = 0, y = level_base, colour = dim, shape = country_label,
+          group = fct_rev(country_label)),   # China above Switzerland, as elsewhere
+      size  = point_size, fill = "white", stroke = 1.3, na.rm = TRUE,
+      position = dodge, inherit.aes = FALSE
     )} +
   scale_y_discrete(
     labels = y_struct$labels,
     limits = rev(y_struct$levels),
     drop   = FALSE
   ) +
-  # one colour per value dimension (matches the facets), so no legend
+  # one colour per value dimension (matches the facets), so no colour legend
   scale_fill_manual(values = dim_colours, na.value = NA, guide = "none") +
   scale_colour_manual(values = dim_colours, na.value = NA, guide = "none") +
+  scale_shape_manual(
+    name = NULL, values = country_shapes,
+    guide = guide_legend(override.aes = list(colour = "grey30", fill = "white", size = 4))
+  ) +
+  scale_x_continuous(breaks = seq(-10, 20, by = 10)) +
   facet_wrap(~ dim_label, ncol = 3) +
-  labs(x = "Preference shifts by values", y = NULL) +
+  labs(x = "Change in choice probability from the 10th to the 90th percentile of the value (pp)",
+       y = NULL) +
   theme_classic(base_size = base_size) +
   theme(
     axis.text.y          = element_markdown(lineheight = 1.2),
@@ -183,10 +224,11 @@ ggplot(plot_data, aes(x = value, y = level_base, fill = dim, colour = dim)) +
     strip.text           = element_text(face = "bold", size = base_size),
     strip.background     = element_blank(),
     plot.margin          = margin(10, 20, 10, 10),
-    legend.position      = "none"
+    panel.spacing.x      = unit(1.5, "lines"),
+    legend.position      = "bottom"
   )
 
 ggsave(
-  "output/plots/theta_forest.png",
+  "output/plots/supp_figs/theta_forest.png",
   width = fig_width_w, height = 10, dpi = dpi_val, bg = "white"
 )

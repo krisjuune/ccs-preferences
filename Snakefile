@@ -5,7 +5,7 @@ rule all:
     input:
         "output/plots/supp_figs/partworths.png",
         "output/plots/predictions_attributes.png",
-        "output/plots/theta_forest.png",
+        "output/plots/supp_figs/theta_forest.png",
         "output/plots/supp_figs/theta_heatmap.png",
         "output/plots/supp_figs/value_distributions.png",
         "output/plots/supp_figs/interact_proximity.png",
@@ -276,8 +276,10 @@ rule plot_interact_conditional:
 rule plot_theta_forest:
     input:
         "output/data/posteriors_theta.csv",
+        "output/data/posteriors_country_total.csv",
+        "output/predictions/evaluation_points.csv",
     output:
-        "output/plots/theta_forest.png",
+        "output/plots/supp_figs/theta_forest.png",
     shell:
         "Rscript scripts/visualisation/plot_theta_forest.R"
 

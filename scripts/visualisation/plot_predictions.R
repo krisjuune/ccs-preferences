@@ -240,10 +240,10 @@ ggsave(
 
 bundle_colours <- c(
   # display labels; scenario names and colour keys keep inclusive /
-  # neutral / extractive (most preferred / baseline / least preferred levels)
-  "Most preferred"  = design_colours[["inclusive"]],
+  # neutral / extractive (favourable / baseline / unfavourable = most / least preferred level of each attribute)
+  "Favourable"  = design_colours[["inclusive"]],
   "Baseline"        = design_colours[["neutral"]],
-  "Least preferred" = design_colours[["extractive"]]
+  "Unfavourable" = design_colours[["extractive"]]
 )
 bundle_order   <- names(bundle_colours)                       # top to bottom
 bundle_y       <- setNames(rev(seq_along(bundle_order)), bundle_order)
@@ -260,6 +260,8 @@ design_cols <- unname(unlist(plt$attr_labels)[c("attr_engagement", "attr_costs",
 # (c) table of design levels. `pred` has the H1 scenario rows (format of
 # prediction_scenarios.csv); `design_table` has columns row + design_cols
 # (one row per design; cells may contain "\n" for country-specific levels).
+x_window <- c(0.15, 0.85)   # design figures: zoomed probability axis
+
 make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) {
 
   h1_data <- pred |>
@@ -269,9 +271,9 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) 
                              levels = c("China", "Switzerland")),
       bundle = factor(
         case_when(
-          str_detect(scenario, "^design_inclusive")  ~ "Most preferred",
+          str_detect(scenario, "^design_inclusive")  ~ "Favourable",
           str_detect(scenario, "^design_neutral")    ~ "Baseline",
-          str_detect(scenario, "^design_extractive") ~ "Least preferred"
+          str_detect(scenario, "^design_extractive") ~ "Unfavourable"
         ),
         levels = bundle_order
       ),
@@ -286,7 +288,14 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) 
 
   design_panel <- function(comp, tag, show_rows = FALSE) {
     d <- filter(h1_data, comparison_label == comp)
-    s <- filter(h1_summary, comparison_label == comp)
+    s <- filter(h1_summary, comparison_label == comp) |>
+      mutate(
+        # country label left of the interval, unless it would run past the
+        # left edge of the window (~0.9 pp per character at this size)
+        on_right = .lower - 0.015 - 0.009 * nchar(as.character(country_label)) < x_window[1],
+        label_x  = if_else(on_right, .upper + 0.015, .lower - 0.015),
+        label_hj = if_else(on_right, 0, 1)
+      )
     ggplot(d, aes(x = prob, y = y)) +
       geom_vline(xintercept = 0.5, linetype = "dashed", colour = "grey40", linewidth = 0.5) +
       stat_slab(
@@ -304,8 +313,8 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) 
       ) +
       # white background so the label stays legible over the 50% line
       geom_label(
-        data = s, aes(x = .lower - 0.015, y = y, label = country_label),
-        hjust = 1, size = base_size * 0.22, colour = "grey30", fill = "white",
+        data = s, aes(x = label_x, y = y, label = country_label, hjust = label_hj),
+        size = base_size * 0.22, colour = "grey30", fill = "white",
         linewidth = 0, label.padding = unit(0.1, "lines"), label.r = unit(0, "lines"),
         inherit.aes = FALSE
       ) +
@@ -313,10 +322,11 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) 
       scale_colour_manual(values = bundle_colours, guide = "none") +
       scale_shape_manual(values = country_shapes, guide = "none") +
       scale_x_continuous(
-        limits = c(0, 1), breaks = c(0, 0.25, 0.5, 0.75, 1),
-        labels = scales::percent_format(accuracy = 1),
-        expand = expansion(mult = c(0.02, 0.03))
+        breaks = c(0.25, 0.5, 0.75),
+        labels = scales::percent_format(accuracy = 1)
       ) +
+      # zoom without dropping draws from the densities
+      coord_cartesian(xlim = x_window, expand = FALSE) +
       scale_y_continuous(
         limits = y_lim, expand = c(0, 0),
         breaks = if (show_rows) bundle_y[bundle_order] else NULL,
@@ -380,9 +390,9 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) 
 
 design_table <- tribble(
   ~row,              ~v1,      ~v2,                  ~v3,                  ~v4,        ~v5,
-  "Most preferred",  "Vote",   "Polluting industry", "Waste incineration", "Domestic", "Sparsely populated",
+  "Favourable",  "Vote",   "Polluting industry", "Waste incineration", "Domestic", "Sparsely populated",
   "Baseline",        "Inform", "Taxpayer",           "Waste incineration", "Domestic", "Sparsely populated",
-  "Least preferred", "Inform", "Taxpayer",           "Gas with CCS",       "Foreign",  "Close to source"
+  "Unfavourable", "Inform", "Taxpayer",           "Gas with CCS",       "Foreign",  "Close to source"
 ) |>
   rename_with(~ design_cols, starts_with("v"))
 
@@ -413,7 +423,7 @@ robust_levels <- read_csv("output/predictions/design_robustness_levels.csv",
   mutate(level = level_display[level]) |>
   pivot_wider(names_from = country, values_from = c(level, median_utility)) |>
   mutate(
-    row   = recode(design, inclusive = "Most preferred", extractive = "Least preferred"),
+    row   = recode(design, inclusive = "Favourable", extractive = "Unfavourable"),
     value = if_else(level_china == level_switzerland, level_china,
                     paste0("China: ", level_china, "\nSwitzerland: ", level_switzerland)),
     column = attr_col[attribute]

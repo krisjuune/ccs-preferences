@@ -186,8 +186,8 @@ effects = []   # (definition, comparison, effect label, per-country arrays)
 for source in ("pooled", "country"):
     for comp in COMPARATORS:
         p = {c: {n: probs(source, c, n, comp) for n in POOLED} for c in COUNTRIES}
-        for label, f in (("Most preferred $-$ baseline", lambda d: d["inclusive"] - d["neutral"]),
-                         ("Baseline $-$ least preferred", lambda d: d["neutral"] - d["extractive"])):
+        for label, f in (("Favourable $-$ baseline", lambda d: d["inclusive"] - d["neutral"]),
+                         ("Baseline $-$ unfavourable", lambda d: d["neutral"] - d["extractive"])):
             eff = {c: f(p[c]) for c in COUNTRIES}
             effects.append((source, comp, label, eff))
 
@@ -201,8 +201,8 @@ L = [
     "\\begin{table}[ht]",
     "\\centering",
     "\\small",
-    "\\caption{Design-levels robustness check. Effect of the most and least preferred "
-    "designs on the probability of choosing local siting (percentage points), with "
+    "\\caption{Design-levels robustness check. Effect of the favourable and unfavourable "
+    "designs (most and least preferred level of each attribute) on the probability of choosing local siting (percentage points), with "
     "designs built from the pooled part-worths (as in the main text) or from each "
     "country's own most and least preferred levels. Effects are relative to the "
     "baseline design (all reference levels); probabilities at each country's mean "
