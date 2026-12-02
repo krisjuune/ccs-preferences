@@ -231,10 +231,18 @@ with pm.Model(coords=coords) as model:
     )
     pm.Bernoulli("choice_distribution", p=prob_left, observed=df_left["chosen"].values)
 
+# arviz 1.1 bug: az.summary with several variables that share a dimension
+# mislabels rows (e.g. gamma[china, ...] gets other rows' values), so
+# summarise one variable at a time and concatenate.
+def summarise(data, var_names, **kwargs):
+    import pandas as pd
+    return pd.concat([az.summary(data, var_names=[v], **kwargs) for v in var_names])
+
+
 # ---- prior check ----
 
 priors = pm.sample_prior_predictive(draws=1000, model=model, random_seed=_seed)
-az.summary(priors, group="prior",
+summarise(priors, group="prior",
            var_names=["beta", "delta", "gamma", "beta_interact", "gamma_interact",
                       "alpha_mu", "alpha_sigma"]
            ).to_csv(f"{_out_data}_prior_summary.csv")
@@ -253,7 +261,7 @@ _main_vars     = ["beta", "delta", "gamma", "theta_lreco", "theta_galtan", "thet
 _interact_vars = ["beta_interact", "gamma_interact"]
 _all_vars = _main_vars + _interact_vars
 
-az.summary(inference_data, var_names=_all_vars).to_csv(f"{_out_data}_summary.csv")
+summarise(inference_data, var_names=_all_vars).to_csv(f"{_out_data}_summary.csv")
 
 for var in _all_vars:
     az.plot_trace(inference_data, var_names=[var])

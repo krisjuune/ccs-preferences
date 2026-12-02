@@ -67,6 +67,14 @@ def level_rank(level):
         return 999
 
 
+# arviz 1.1 bug: az.summary with several variables that share a dimension
+# mislabels rows (e.g. gamma[china, ...] gets other rows' values), so
+# summarise one variable at a time and concatenate.
+def summarise(data, var_names, **kwargs):
+    import pandas as pd
+    return pd.concat([az.summary(data, var_names=[v], **kwargs) for v in var_names])
+
+
 # ---- load and summarise ----
 
 print("Loading posterior...")
@@ -80,7 +88,9 @@ var_names = [
 ]
 
 print("Computing MCMC diagnostics...")
-summary = az.summary(idata, var_names=var_names, round_to=None)
+# arviz >= 1.0: round_to="none" for unrounded values (None now means "auto",
+# which rounds r_hat to 1.00 and would hide the > 1.01 flag below)
+summary = summarise(idata, var_names=var_names, round_to="none")
 summary = summary[["mean", "sd", "ess_bulk", "ess_tail", "r_hat"]]
 
 # ---- index parsing ----

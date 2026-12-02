@@ -204,7 +204,15 @@ priors = pm.sample_prior_predictive(
 
 # %% check priors
 
-az.summary(priors, group="prior", var_names=["beta", "delta", "gamma"]).to_csv(
+# arviz 1.1 bug: az.summary with several variables that share a dimension
+# mislabels rows (e.g. gamma[china, ...] gets other rows' values), so
+# summarise one variable at a time and concatenate.
+def summarise(data, var_names, **kwargs):
+    import pandas as pd
+    return pd.concat([az.summary(data, var_names=[v], **kwargs) for v in var_names])
+
+
+summarise(priors, group="prior", var_names=["beta", "delta", "gamma"]).to_csv(
     f"{_out_data}_prior_summary.csv"
 )
 
@@ -222,7 +230,7 @@ inference_data = pm.sample(
 
 # %% diagnostics
 
-az.summary(inference_data, var_names=["beta", "delta", "gamma"]).to_csv(
+summarise(inference_data, var_names=["beta", "delta", "gamma"]).to_csv(
     f"{_out_data}_summary.csv"
 )
 

@@ -218,10 +218,18 @@ with pm.Model(coords=coords) as model:
     )
     pm.Bernoulli("choice_distribution", p=prob_left, observed=df_left["chosen"].values)
 
+# arviz 1.1 bug: az.summary with several variables that share a dimension
+# mislabels rows (e.g. gamma[china, ...] gets other rows' values), so
+# summarise one variable at a time and concatenate.
+def summarise(data, var_names, **kwargs):
+    import pandas as pd
+    return pd.concat([az.summary(data, var_names=[v], **kwargs) for v in var_names])
+
+
 # ---- prior check ----
 
 priors = pm.sample_prior_predictive(draws=1000, model=model, random_seed=_seed)
-az.summary(priors, group="prior",
+summarise(priors, group="prior",
            var_names=["beta", "delta", "gamma", "beta_interact", "alpha_mu", "alpha_sigma"]
            ).to_csv(f"{_out_data}_prior_summary.csv")
 
@@ -236,7 +244,7 @@ inference_data = pm.sample(
 
 _main_vars = ["beta", "delta", "gamma", "theta_lreco", "theta_galtan", "theta_ecol",
               "alpha_mu", "alpha_sigma"]
-az.summary(inference_data, var_names=_main_vars + ["beta_interact"]
+summarise(inference_data, var_names=_main_vars + ["beta_interact"]
            ).to_csv(f"{_out_data}_summary.csv")
 
 for var in _main_vars:
