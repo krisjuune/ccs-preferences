@@ -6,6 +6,7 @@ library(yaml)
 config       <- read_yaml("config.yaml")
 coding       <- config$coding
 plt          <- config$plots
+country_shapes <- unlist(plt$country_shapes)   # China filled, Switzerland hollow
 attr_colours <- unlist(plt$attr_colours)
 slab_alpha   <- plt$slab_alpha
 slab_alpha_f <- plt$slab_alpha_framing
@@ -42,14 +43,8 @@ attr_order <- c(
   "attr_engagement"
 )
 
-attr_display <- c(
-  "attr_engagement"     = "Engagement",
-  "attr_vicinity"       = "Proximity",
-  "attr_industry"       = "Industry",
-  "attr_costs"          = "Cost responsibility",
-  "attr_reason"         = "Location reason",
-  "attr_source_purpose" = "Source / Purpose"
-)
+# attribute display names: shared, from config.yaml (plots$attr_labels)
+attr_display <- unlist(plt$attr_labels)
 
 level_display <- c(
   "attr_engagement_inform"                     = "Inform",
@@ -109,8 +104,10 @@ country_labels <- c("china" = "China", "switzerland" = "Switzerland")
 # Two overlapping distributions per proximity level:
 #   domestic CO2 (opaque) vs foreign CO2 (faded), matching source/purpose framing pattern.
 # Domestic "Abroad" = model reference = 0, shown as baseline dot only.
-# NOTE: these are direct effects (beta + gamma + interaction terms); indirect value-
-#       moderation effects are intentionally excluded here and shown separately in theta_forest.
+# NOTE: these are TOTAL effects (beta + gamma + interaction terms + the value-
+#       composition term theta * (country mean - pooled mean)), i.e. utilities
+#       at each country's own mean value profile — as are the other attributes
+#       below (posteriors_country_total.csv).
 
 prox_data <- interact_cond |>
   filter(
@@ -172,8 +169,16 @@ header_rows <- crossing(
 
 # ---- combine ----
 
+# Probability scale: each draw's utility difference vs the attribute's
+# reference level, at the country's mean value profile -> P(choose a profile
+# with this level over an otherwise identical profile with the reference
+# level) = logistic(difference).
+# Reference levels sit at 50%. Same posterior draws, only transformed.
 plot_data <- bind_rows(prox_data, other_data, header_rows) |>
-  mutate(level_base = factor(level_base, levels = y_struct$levels))
+  mutate(
+    level_base = factor(level_base, levels = y_struct$levels),
+    value      = plogis(value)
+  )
 
 # ---- legend setup ----
 
@@ -190,21 +195,16 @@ row1_values <- c(
   "sp_purpose"    = "#b07aa1"
 )
 row1_labels <- c(
-  "prox_domestic" = "Proximity (domestic CO₂)",
-  "prox_foreign"  = "Proximity (foreign CO₂)",
-  "sp_purpose"    = "Source / Purpose (source framing)",
-  "sp_source"     = "Source / Purpose (purpose framing)"
+  "prox_domestic" = paste(attr_display[["attr_vicinity"]], "(domestic CO<sub>2</sub>)"),
+  "prox_foreign"  = paste(attr_display[["attr_vicinity"]], "(foreign CO<sub>2</sub>)"),
+  "sp_purpose"    = paste(attr_display[["attr_source_purpose"]], "(source framing)"),
+  "sp_source"     = paste(attr_display[["attr_source_purpose"]], "(purpose framing)")
 )
 
 # Row 2: remaining four attributes
 row2_breaks <- c("attr_industry", "attr_costs", "attr_reason", "attr_engagement")
 row2_values <- attr_colours[row2_breaks]
-row2_labels <- c(
-  "attr_industry"   = "Industry",
-  "attr_costs"      = "Cost responsibility",
-  "attr_reason"     = "Location reason",
-  "attr_engagement" = "Engagement"
-)
+row2_labels <- attr_display[row2_breaks]
 
 # ---- baseline dots ----
 
@@ -234,7 +234,8 @@ ggplot(
     y      = level_base,
     group  = interaction(level_base, framing_data),
     fill   = fill_group,
-    colour = fill_group
+    colour = fill_group,
+    shape  = country_label    # China filled, Switzerland hollow
   )
 ) +
   # other attributes: single distribution per row, full scale
@@ -248,6 +249,8 @@ ggplot(
     .width         = ci_width,
     point_interval = median_hdi,
     slab_colour    = NA,
+    point_fill     = "white",
+    stroke         = 1.3,
     na.rm          = TRUE
   ) +
   # faded half-scale layer: foreign proximity + source-framing sp
@@ -262,6 +265,8 @@ ggplot(
     .width         = ci_width,
     point_interval = median_hdi,
     slab_colour    = NA,
+    point_fill     = "white",
+    stroke         = 1.3,
     na.rm          = TRUE
   ) +
   # opaque half-scale layer: domestic proximity + purpose-framing sp
@@ -275,14 +280,16 @@ ggplot(
     .width         = ci_width,
     point_interval = median_hdi,
     slab_colour    = NA,
+    point_fill     = "white",
+    stroke         = 1.3,
     na.rm          = TRUE
   ) +
-  geom_vline(xintercept = 0, linetype = "dashed", color = "grey40", linewidth = 0.5) +
+  geom_vline(xintercept = 0.5, linetype = "dashed", color = "grey40", linewidth = 0.5) +
   {if (!is.null(baseline_df))
     geom_point(
       data  = baseline_df,
-      aes(x = 0, y = level_base, colour = fill_group),
-      size  = point_size, shape = 19, na.rm = TRUE,
+      aes(x = 0.5, y = level_base, colour = fill_group, shape = country_label),
+      size  = point_size, fill = "white", stroke = 1.3, na.rm = TRUE,
       inherit.aes = FALSE
     )} +
   scale_y_discrete(
@@ -327,11 +334,16 @@ ggplot(
       order = 2
     )
   ) +
+  scale_shape_manual(values = country_shapes, guide = "none") +
   facet_wrap(~ country_label, ncol = 2) +
-  labs(x = "Preferences per country", y = NULL) +
+  scale_x_continuous(labels = scales::percent_format(accuracy = 1),
+                     breaks = c(0.25, 0.5, 0.75)) +
+  coord_cartesian(xlim = c(0.25, 0.75)) +
+  labs(x = "Probability of choosing a profile with this level over the reference level", y = NULL) +
   theme_classic(base_size = base_size) +
   theme(
     axis.text.y          = element_markdown(lineheight = 1.2),
+    legend.text          = element_markdown(),   # CO<sub>2</sub> in legend labels
     panel.grid.major.x   = element_line(color = "grey92", linewidth = 0.4),
     strip.text           = element_text(face = "bold", size = base_size),
     strip.background     = element_blank(),
@@ -343,6 +355,6 @@ ggplot(
   )
 
 ggsave(
-  "output/plots/country_total.png",
+  "output/plots/predictions_attributes.png",
   width = fig_width_w, height = 10, dpi = dpi_val, bg = "white"
 )

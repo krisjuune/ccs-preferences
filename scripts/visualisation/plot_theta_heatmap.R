@@ -39,14 +39,8 @@ attr_order <- c(
   "attr_engagement"
 )
 
-attr_display <- c(
-  "attr_engagement"     = "Engagement",
-  "attr_vicinity"       = "Proximity",
-  "attr_industry"       = "Industry",
-  "attr_costs"          = "Cost responsibility",
-  "attr_reason"         = "Location reason",
-  "attr_source_purpose" = "Source / Purpose"
-)
+# attribute display names: shared, from config.yaml (plots$attr_labels)
+attr_display <- unlist(plt$attr_labels)
 
 level_display <- c(
   "attr_engagement_inform"                     = "Inform",

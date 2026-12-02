@@ -8,7 +8,10 @@ library(yaml)
 config       <- read_yaml("config.yaml")
 coding       <- config$coding
 plt          <- config$plots
-attr_colours <- unlist(plt$attr_colours)
+value_colours <- unlist(plt$value_colours)
+# value dimension -> colour (config key for ecol is socio_ecol)
+dim_colours <- c(lreco = value_colours[["lreco"]], galtan = value_colours[["galtan"]],
+                 ecol = value_colours[["socio_ecol"]])
 slab_alpha   <- plt$slab_alpha_framing
 point_size   <- plt$point_size
 point_alpha  <- plt$point_alpha
@@ -41,14 +44,8 @@ attr_order <- c(
   "attr_engagement"
 )
 
-attr_display <- c(
-  "attr_engagement"     = "Engagement",
-  "attr_vicinity"       = "Proximity",
-  "attr_industry"       = "Industry",
-  "attr_costs"          = "Cost responsibility",
-  "attr_reason"         = "Location reason",
-  "attr_source_purpose" = "Source / Purpose"
-)
+# attribute display names: shared, from config.yaml (plots$attr_labels)
+attr_display <- unlist(plt$attr_labels)
 
 level_display <- c(
   "attr_engagement_inform"                     = "Inform",
@@ -152,7 +149,7 @@ baseline_df <- if (coding == "reference_level") {
 
 # ---- plot ----
 
-ggplot(plot_data, aes(x = value, y = level_base, fill = attribute, colour = attribute)) +
+ggplot(plot_data, aes(x = value, y = level_base, fill = dim, colour = dim)) +
   stat_halfeye(
     slab_alpha     = slab_alpha,
     point_size     = point_size,
@@ -165,7 +162,7 @@ ggplot(plot_data, aes(x = value, y = level_base, fill = attribute, colour = attr
   {if (!is.null(baseline_df))
     geom_point(
       data  = baseline_df,
-      aes(x = 0, y = level_base, colour = attribute),
+      aes(x = 0, y = level_base, colour = dim),
       size  = point_size, shape = 19, na.rm = TRUE,
       inherit.aes = FALSE
     )} +
@@ -174,19 +171,9 @@ ggplot(plot_data, aes(x = value, y = level_base, fill = attribute, colour = attr
     limits = rev(y_struct$levels),
     drop   = FALSE
   ) +
-  scale_fill_manual(
-    name     = NULL,
-    values   = attr_colours,
-    labels   = attr_display[attr_order],
-    breaks   = attr_order,
-    na.value = NA,
-    guide    = guide_legend(
-      nrow         = 1,
-      override.aes = list(alpha = 0.7, slab_alpha = 0.7, colour = NA, size = 5),
-      order = 1
-    )
-  ) +
-  scale_colour_manual(values = attr_colours, na.value = NA, guide = "none") +
+  # one colour per value dimension (matches the facets), so no legend
+  scale_fill_manual(values = dim_colours, na.value = NA, guide = "none") +
+  scale_colour_manual(values = dim_colours, na.value = NA, guide = "none") +
   facet_wrap(~ dim_label, ncol = 3) +
   labs(x = "Preference shifts by values", y = NULL) +
   theme_classic(base_size = base_size) +
@@ -196,8 +183,7 @@ ggplot(plot_data, aes(x = value, y = level_base, fill = attribute, colour = attr
     strip.text           = element_text(face = "bold", size = base_size),
     strip.background     = element_blank(),
     plot.margin          = margin(10, 20, 10, 10),
-    legend.position      = "bottom",
-    legend.justification = "center"
+    legend.position      = "none"
   )
 
 ggsave(

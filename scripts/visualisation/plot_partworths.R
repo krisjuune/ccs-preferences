@@ -44,14 +44,8 @@ attr_order <- c(
   "attr_engagement"
 )
 
-attr_display <- c(
-  "attr_engagement"     = "Engagement",
-  "attr_vicinity"       = "Proximity",
-  "attr_industry"       = "Industry",
-  "attr_costs"          = "Cost responsibility",
-  "attr_reason"         = "Location reason",
-  "attr_source_purpose" = "Source / Purpose"
-)
+# attribute display names: shared, from config.yaml (plots$attr_labels)
+attr_display <- unlist(plt$attr_labels)
 
 # ---- level labels (keyed on base level name, no framing suffix) ----
 
@@ -156,20 +150,15 @@ row1_values <- c(
   "sp_purpose"    = "#b07aa1"   # hardcoded: must match sp_source exactly for legend override.aes to render correctly
 )
 row1_labels <- c(
-  "attr_vicinity" = "Proximity",
-  "sp_source"     = "Source / Purpose (purpose framing)",
-  "sp_purpose"    = "Source / Purpose (source framing)"
+  "attr_vicinity" = attr_display[["attr_vicinity"]],
+  "sp_source"     = paste(attr_display[["attr_source_purpose"]], "(purpose framing)"),
+  "sp_purpose"    = paste(attr_display[["attr_source_purpose"]], "(source framing)")
 )
 
 # Row 2 legend (colour): remaining four attributes
 row2_breaks <- c("attr_industry", "attr_costs", "attr_reason", "attr_engagement")
 row2_values <- attr_colours[row2_breaks]
-row2_labels <- c(
-  "attr_industry"   = "Industry",
-  "attr_costs"      = "Cost responsibility",
-  "attr_reason"     = "Location reason",
-  "attr_engagement" = "Engagement"
-)
+row2_labels <- attr_display[row2_breaks]
 
 # baseline rows (reference_level only): implicit value = 0, shown as a dot
 baseline_df <- if (coding == "reference_level") {
