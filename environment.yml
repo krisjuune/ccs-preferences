@@ -5,17 +5,20 @@ channels:
 dependencies:
   - python=3.12
   - pymc>=5.0
-  - arviz
+  - arviz>=1.0
   - pandas
   - numpy
   - xarray
   - pytensor
   - netcdf4
-  - r-base
+  - r-base>=4.5   # r-ggh4x / r-lavaan 0.7 need R >= 4.4
   - r-tidyverse
   - r-ggdist
   - r-ggtext
   - r-yaml
+  - r-lavaan
+  - r-ggh4x
+  - r-patchwork
   - pip
   - pip:
     - snakemake

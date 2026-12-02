@@ -22,6 +22,18 @@ run_full_interaction_model: false
 # country-effect comparison, not the repo's main plots.
 run_no_values_model: false
 
+# Revision item 1: country-specific delta (framing) and theta (value
+# moderation) with partial pooling, compared against a pooled variant fitted
+# on the same respondents. Feeds the SI table country_specific_effects.tex;
+# the paper's main results use the pooled main_hybrid_choice_model.
+country_specific_model:
+  run: true
+  subsample_frac: 1.0   # < 1 draws this fraction of respondents per country
+  centring: "grand"     # "grand": pooled mean, so the pooled variant = main model spec; "within": per country
+  # draws / tune default to the mcmc block below; override here for quick runs
+  # draws: 500
+  # tune: 500
+
 # Attribute coding for the base hybrid choice model and basic choice model
 # (main_hybrid_choice_model always uses reference_level — see its docstring)
 # "sum_to_zero": all levels included, each beta = deviation from attribute mean
@@ -56,6 +68,21 @@ plots:
     attr_costs:          "#76b7b2"
     attr_reason:         "#59a14f"
     attr_source_purpose: "#b07aa1"
+  # attribute display names, shared by all figures (keep Methods and
+  # captions in line with these). The value-prediction headings name
+  # specific levels instead (e.g. "Cost responsibility on polluters").
+  attr_labels:
+    attr_engagement:     "Engagement"
+    attr_vicinity:       "Proximity"
+    attr_industry:       "Industry"
+    attr_costs:          "Cost responsibility"
+    attr_reason:         "Siting rationale"
+    attr_source_purpose: "Source / Purpose"
+  # country markers, shared by all figures: China filled, Switzerland hollow
+  # (white fill), so countries are distinguishable without colour
+  country_shapes:
+    China:       19
+    Switzerland: 21
   # three-colour scheme: one colour per latent value dimension
   value_colours:
     lreco:      "#4e79a7"
@@ -70,3 +97,9 @@ plots:
     # extractive/neutral/inclusive design bundles) — "mid" above is a
     # gradient midpoint (white), not a visible category swatch
     neutral: "#8c8c8c"
+  # H1 design bundles (predictions_design.png); kept off green, which is
+  # the socio-ecological value colour
+  design_colours:
+    extractive: "#f28e2b"
+    neutral:    "#7f8fa6"
+    inclusive:  "#b07aa1"

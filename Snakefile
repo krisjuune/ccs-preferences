@@ -4,10 +4,13 @@ configfile: "config.yaml"
 rule all:
     input:
         "output/plots/supp_figs/partworths.png",
-        "output/plots/country_total.png",
+        "output/plots/predictions_attributes.png",
         "output/plots/theta_forest.png",
         "output/plots/supp_figs/theta_heatmap.png",
-        "output/plots/value_distributions.png",
+        "output/plots/supp_figs/value_distributions.png",
+        "output/plots/supp_figs/interact_proximity.png",
+        "output/plots/supp_figs/predictions_design_robustness.png",
+        "output/tables/design_robustness.tex",
         "output/plots/supp_figs/factor_loadings.png",
         "output/plots/predictions_proximity.png",
         "output/plots/predictions_design.png",
@@ -18,6 +21,7 @@ rule all:
         "output/tables/value_correlations_ch.csv",
         "output/tables/value_correlations_cn.csv",
         "output/plots/supp_figs/value_correlations.png",
+        "output/tables/measurement_invariance.tex",
         (
             "output/data/inference_base_hybrid_choice.nc"
             if config.get("run_base_model", False) else []
@@ -29,6 +33,13 @@ rule all:
         (
             "output/data/inference_main_choice_no_values.nc"
             if config.get("run_no_values_model", False) else []
+        ),
+        (
+            [
+                "output/tables/compare_country_specific.txt",
+                "output/tables/country_specific_effects.tex",
+            ]
+            if config.get("country_specific_model", {}).get("run", False) else []
         ),
 
 
@@ -113,6 +124,41 @@ if config.get("run_no_values_model", False):
             "scripts/analysis/main_choice_model_no_values.py"
 
 
+# Optional, off by default — revision item 1: country-specific framing (delta)
+# and value moderation (theta) with partial pooling, fitted alongside a
+# pooled variant on the same (optionally subsampled) respondents.
+if config.get("country_specific_model", {}).get("run", False):
+    rule country_specific_choice_model:
+        input:
+            "data/hcm_input.csv",
+        output:
+            "output/data/inference_country_specific_{variant}.nc",
+        wildcard_constraints:
+            variant="pooled|country",
+        script:
+            "scripts/analysis/country_specific_choice_model.py"
+
+    rule compare_country_specific:
+        input:
+            pooled="output/data/inference_country_specific_pooled.nc",
+            country="output/data/inference_country_specific_country.nc",
+        output:
+            txt="output/tables/compare_country_specific.txt",
+            csv="output/tables/compare_country_specific_theta.csv",
+        script:
+            "scripts/tables/compare_country_specific.py"
+
+    # SI table: pooled vs country-specific delta and theta
+    rule country_specific_table:
+        input:
+            pooled="output/data/inference_country_specific_pooled.nc",
+            country="output/data/inference_country_specific_country.nc",
+        output:
+            "output/tables/country_specific_effects.tex",
+        script:
+            "scripts/tables/country_specific_table.py"
+
+
 rule postprocess_interactions:
     input:
         idata="output/data/inference_main_hybrid_choice.nc",
@@ -129,11 +175,12 @@ rule postprocess_interactions:
 # values). H4 is addressed separately by rule country_gap_decomposition.
 rule predict_scenarios:
     input:
-        "output/data/inference_main_hybrid_choice.nc",
+        idata="output/data/inference_main_hybrid_choice.nc",
+        hcm_input="data/hcm_input.csv",
     output:
         csv="output/predictions/prediction_scenarios.csv",
-        nc="output/predictions/prediction_scenarios.nc",
         txt="output/predictions/prediction_scenarios.txt",
+        points="output/predictions/evaluation_points.csv",
     script:
         "scripts/postprocessing/predict_scenarios.py"
 
@@ -177,25 +224,53 @@ rule plot_partworths:
         "Rscript scripts/visualisation/plot_partworths.R"
 
 
-rule plot_country_total:
+rule plot_predictions_attributes:
     input:
         "output/data/posteriors_country_total.csv",
         "output/data/posteriors_interact_conditional.csv",
     output:
-        "output/plots/country_total.png",
+        "output/plots/predictions_attributes.png",
     shell:
-        "Rscript scripts/visualisation/plot_country_total.R"
+        "Rscript scripts/visualisation/plot_predictions_attributes.R"
+
+
+# SI robustness: designs from each country's own most / least preferred
+# levels (vs pooled part-worths in the main design predictions).
+rule predict_designs_country:
+    input:
+        country_total="output/data/posteriors_country_total.csv",
+        interact_cond="output/data/posteriors_interact_conditional.csv",
+        main_predictions="output/predictions/prediction_scenarios.csv",
+    output:
+        scenarios="output/predictions/design_robustness_scenarios.csv",
+        levels="output/predictions/design_robustness_levels.csv",
+        table="output/tables/design_robustness.tex",
+    script:
+        "scripts/postprocessing/predict_designs_country.py"
 
 
 rule plot_predictions:
     input:
         "output/predictions/prediction_scenarios.csv",
+        "output/predictions/design_robustness_scenarios.csv",
+        "output/predictions/design_robustness_levels.csv",
     output:
         "output/plots/predictions_proximity.png",
         "output/plots/predictions_design.png",
         "output/plots/predictions_values.png",
+        "output/plots/supp_figs/predictions_design_robustness.png",
     shell:
         "Rscript scripts/visualisation/plot_predictions.R"
+
+
+# SI: proximity preferences for domestic vs foreign CO2, by country
+rule plot_interact_conditional:
+    input:
+        "output/data/posteriors_interact_conditional.csv",
+    output:
+        "output/plots/supp_figs/interact_proximity.png",
+    shell:
+        "Rscript scripts/visualisation/plot_interact_conditional.R"
 
 
 rule plot_theta_forest:
@@ -216,11 +291,23 @@ rule plot_theta_heatmap:
         "Rscript scripts/visualisation/plot_theta_heatmap.R"
 
 
+# Sample of the main model's latent value distributions (for Fig. 3).
+rule latent_distributions:
+    input:
+        idata="output/data/inference_main_hybrid_choice.nc",
+        hcm_input="data/hcm_input.csv",
+    output:
+        "output/data/latent_values_sample.csv",
+    script:
+        "scripts/postprocessing/latent_distributions.py"
+
+
 rule plot_value_distributions:
     input:
-        "data/data_values_ch_cn.csv",
+        "output/data/latent_values_sample.csv",
+        "output/predictions/evaluation_points.csv",
     output:
-        "output/plots/value_distributions.png",
+        "output/plots/supp_figs/value_distributions.png",
     shell:
         "Rscript scripts/visualisation/plot_value_distributions.R"
 
@@ -249,10 +336,23 @@ rule country_gap_decomposition:
     input:
         country="output/data/posteriors_country.csv",
         country_total="output/data/posteriors_country_total.csv",
+        interact_cond="output/data/posteriors_interact_conditional.csv",
     output:
         "output/tables/country_gap_decomposition.tex",
     script:
         "scripts/tables/country_gap_decomposition.py"
+
+
+# Cross-national measurement invariance of the value scales (multi-group CFA,
+# lavaan): configural / metric / scalar, continuous (MLR) and ordinal (WLSMV).
+rule measurement_invariance:
+    input:
+        "data/hcm_input.csv",
+    output:
+        txt="output/tables/measurement_invariance.txt",
+        tex="output/tables/measurement_invariance.tex",
+    shell:
+        "Rscript scripts/analysis/measurement_invariance.R"
 
 
 rule sample_description:
