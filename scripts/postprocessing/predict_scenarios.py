@@ -1,8 +1,11 @@
 """
-Prediction via posterior predictive sampling (scenario-based approach).
+Scenario-based predictions from the main model posterior.
 
-For each declared scenario, uses pm.sample_posterior_predictive to propagate
-the full posterior through the utility formula without any new MCMC. Each
+For each declared scenario, every posterior draw is propagated through the
+utility formula (computed directly with xarray; no new MCMC). Value
+dimensions are evaluated at each country's own mean, and a varied dimension
+at the country's own 10th / 90th percentile (revision item 2: the earlier
+z = +/-1.5 on the latent scale was ~7-9 within-sample SDs). Each
 scenario is a contrast between two "options" (dicts of non-baseline
 attribute -> level; omitted attributes are at their reference level, which
 contributes 0 to utility by construction under reference-level coding),
@@ -65,29 +68,30 @@ Positional bias (alpha) is dropped throughout — it is a survey-mechanics
 effect (tendency to click the left option) that is not meaningful for
 attribute-based predictions.
 
-Standalone script, not wired into the Snakefile.
-Run: python scripts/postprocessing/predict_scenarios.py
+Run via Snakemake (rule predict_scenarios) or
+    python scripts/postprocessing/predict_scenarios.py
 Output: output/predictions/prediction_scenarios.txt
-        output/predictions/prediction_scenarios.nc
         output/predictions/prediction_scenarios.csv
+        output/predictions/evaluation_points.csv
 """
 import os
 import numpy as np
 import pandas as pd
-import arviz as az
-import pymc as pm
+import xarray as xr
 from datetime import datetime
 
 try:
-    idata_path = snakemake.input[0]
-    out_txt    = snakemake.output.txt
-    out_nc     = snakemake.output.nc
-    out_csv    = snakemake.output.csv
+    idata_path     = snakemake.input.idata
+    hcm_input_path = snakemake.input.hcm_input
+    out_txt        = snakemake.output.txt
+    out_csv        = snakemake.output.csv
+    out_points     = snakemake.output.points
 except NameError:
-    idata_path = "output/data/inference_main_hybrid_choice.nc"
-    out_txt    = "output/predictions/prediction_scenarios.txt"
-    out_nc     = "output/predictions/prediction_scenarios.nc"
-    out_csv    = "output/predictions/prediction_scenarios.csv"
+    idata_path     = "output/data/inference_main_hybrid_choice.nc"
+    hcm_input_path = "data/hcm_input.csv"
+    out_txt        = "output/predictions/prediction_scenarios.txt"
+    out_csv        = "output/predictions/prediction_scenarios.csv"
+    out_points     = "output/predictions/evaluation_points.csv"
 
 os.makedirs(os.path.dirname(out_txt), exist_ok=True)
 
@@ -95,8 +99,8 @@ os.makedirs(os.path.dirname(out_txt), exist_ok=True)
 # option_a / option_b: dict of attribute -> non-baseline level name (suffix
 # only, e.g. "your municipality" for attr_vicinity). Omitted attributes are
 # at their reference level (0 contribution). vary_dim in {"lreco", "galtan",
-# "ecol", None}; None means a single fixed point at the population mean
-# (z = 0), not a low/high contrast.
+# "ecol", None}; None means a single fixed point (all values at the
+# country's own mean), not a low/high contrast.
 #
 # A scenario's "components" is a list of {option_a, option_b, weight}
 # dicts; its P is the weight-average of the per-component sigmoid(delta U).
@@ -126,16 +130,24 @@ def single(option_a, option_b=None):
 
 LOCAL_LEVELS = ["your municipality", "your region"]
 
-# Reason is omitted (reference: sparsely-populated) for the inclusive bundle
-# — a neutral/objective siting justification, paired with fair process.
-# The extractive bundle pairs an explicitly self-serving justification
-# ("cheaper to build here") with poor process, reinforcing the taxpayer-
-# funded / foreign-CO2 / fossil-source story already in that bundle. The
-# neutral bundle changes nothing but vicinity — no design intervention
-# either way, isolating the pure proximity effect at the population mean.
+# Bundles are benchmarked on the pooled part-worths (main model beta, i.e.
+# the cross-country average; revision item 6): the inclusive bundle sets every
+# non-location attribute to its most preferred level, the extractive bundle to
+# its least preferred level. Omitted attributes are at their reference level,
+# which happens to be the most preferred level for industry (waste
+# incineration), source/purpose (domestic) and siting rationale (sparsely
+# populated), and the least preferred for engagement (inform) and cost
+# responsibility (taxpayer):
+#   engagement   vote (+0.27)               vs inform (0)
+#   costs        polluting industry (+0.65) vs taxpayer (0)
+#   industry     waste incineration (0)     vs gas with CCS (-0.08)
+#   source       domestic (0)               vs foreign (-0.34)
+#   reason       sparsely populated (0)     vs close to source (-0.21)
+# The neutral bundle changes nothing but vicinity (all reference levels),
+# isolating the pure proximity effect at the country mean.
 INCLUSIVE_BUNDLE  = {"costs": "polluting industry", "engagement": "vote"}
 EXTRACTIVE_BUNDLE = {"source_purpose": "foreign", "industry": "gas with CCS",
-                      "reason": "cost-efficient"}
+                      "reason": "close to source"}
 NEUTRAL_BUNDLE    = {}
 
 
@@ -251,104 +263,93 @@ SCENARIOS = [
     ),
 ]
 
-Z_LOW, Z_HIGH = -1.5, 1.5   # SD units from population mean, latent scale
+Q_LOW, Q_HIGH = 0.10, 0.90  # within-country percentiles of the latent value
 FRAMING_F = 0.0             # "average" framing (no source/purpose split)
+
+VALUE_DIMS = {   # short name -> (latent variable, theta variable)
+    "lreco":  ("lreco_latent",      "theta_lreco"),
+    "galtan": ("galtan_latent",     "theta_galtan"),
+    "ecol":   ("socio_ecol_latent", "theta_ecol"),
+}
 
 # ---- load posterior ----
 
 print("Loading posterior...")
-idata     = az.from_netcdf(idata_path)
-posterior = idata.posterior
+_vars = (["beta", "gamma", "delta", "beta_interact", "gamma_interact"]
+         + [t for _, t in VALUE_DIMS.values()] + [l for l, _ in VALUE_DIMS.values()])
+posterior = xr.open_dataset(idata_path, group="posterior")[_vars].load()
 
-level_coords    = [str(l) for l in posterior["beta"].level.values]
-country_coords  = [str(c) for c in posterior["gamma"].country.values]
-interact_coords = [str(i) for i in posterior["beta_interact"].prox_source_interact.values]
-level_index     = {l: i for i, l in enumerate(level_coords)}
-interact_index  = {i: j for j, i in enumerate(interact_coords)}
+country_coords = [str(c) for c in posterior["gamma"].country.values]
+interact_coords = {str(i) for i in posterior["beta_interact"].prox_source_interact.values}
 
-# ---- build prediction model ----
-# Variable names must match the inference model posterior exactly so that
-# pm.sample_posterior_predictive can substitute posterior draws by name.
-# The priors declared here are placeholders only — they are never sampled.
+# country of each respondent (the "individual" coord holds respondent ids)
+_country_of = (pd.read_csv(hcm_input_path, usecols=["id", "country"])
+               .drop_duplicates("id").set_index("id")["country"])
+ind_country = _country_of.loc[posterior["individual"].values].values
 
-coords = {
-    "level":                level_coords,
-    "country":              country_coords,
-    "prox_source_interact": interact_coords,
-}
+# ---- evaluation points ----
+# The model centres each latent on its pooled (both-country) mean, per draw:
+# z_i = eta_i - mean(eta). Predictions are evaluated at each country's own
+# mean of z, and the varied dimension at that country's 10th / 90th
+# percentile of z, all computed per posterior draw (so the points carry
+# posterior uncertainty about respondents' latent values).
 
-print("Building prediction model...")
-with pm.Model(coords=coords) as pred_model:
-    beta           = pm.Normal("beta",           mu=0, sigma=2,   dims="level")
-    gamma          = pm.Normal("gamma",          mu=0, sigma=1,   dims=["country", "level"])
-    delta          = pm.Normal("delta",          mu=0, sigma=1)
-    beta_interact  = pm.Normal("beta_interact",  mu=0, sigma=0.5, dims="prox_source_interact")
-    gamma_interact = pm.Normal("gamma_interact", mu=0, sigma=0.3, dims=["country", "prox_source_interact"])
-    theta_lreco    = pm.Normal("theta_lreco",    mu=0, sigma=1,   dims="level")
-    theta_galtan   = pm.Normal("theta_galtan",   mu=0, sigma=1,   dims="level")
-    theta_ecol     = pm.Normal("theta_ecol",     mu=0, sigma=1,   dims="level")
+eval_points = {}   # (dim, country) -> {"mean"/"low"/"high": DataArray(chain, draw)}
+for dim, (lat, _) in VALUE_DIMS.items():
+    z = posterior[lat] - posterior[lat].mean("individual")
+    for country in country_coords:
+        zc = z.isel(individual=np.where(ind_country == country)[0])
+        q = zc.quantile([Q_LOW, Q_HIGH], dim="individual")
+        eval_points[(dim, country)] = {
+            "mean": zc.mean("individual"),
+            "low":  q.sel(quantile=Q_LOW, drop=True),
+            "high": q.sel(quantile=Q_HIGH, drop=True),
+            "sd":   zc.std("individual"),
+        }
 
-    theta_by_dim = {"lreco": theta_lreco, "galtan": theta_galtan, "ecol": theta_ecol}
+# ---- utilities and probabilities ----
 
-    def option_utility(levels, theta, c_idx, z_val, f_val):
-        """Utility of one option relative to the all-baseline reference."""
-        u = 0.0
-        prox_level = source_level = None
-        for lvl in levels:
-            i = level_index[lvl]
-            u = u + beta[i] + gamma[c_idx, i] + theta[i] * z_val
-            if lvl.startswith("attr_vicinity"):
-                prox_level = lvl
-            if lvl.startswith("attr_source_purpose"):
-                source_level = lvl
-                u = u + delta * f_val
-        if prox_level and source_level:
-            j = interact_index[f"{prox_level}::{source_level}"]
-            u = u + beta_interact[j] + gamma_interact[c_idx, j]
-        return u
+def option_utility(levels, country, zpt):
+    """Utility of one option relative to the all-baseline reference, for one
+    country, with value dimension d at point zpt[d] (DataArray(chain, draw))."""
+    u = xr.zeros_like(posterior["delta"])
+    prox_level = source_level = None
+    for lvl in levels:
+        u = u + posterior["beta"].sel(level=lvl) + posterior["gamma"].sel(country=country, level=lvl)
+        for dim, (_, th) in VALUE_DIMS.items():
+            u = u + posterior[th].sel(level=lvl) * zpt[dim]
+        if lvl.startswith("attr_vicinity"):
+            prox_level = lvl
+        if lvl.startswith("attr_source_purpose"):
+            source_level = lvl
+            u = u + posterior["delta"] * FRAMING_F
+    if prox_level and source_level:
+        name = f"{prox_level}::{source_level}"
+        assert name in interact_coords, name
+        u = u + (posterior["beta_interact"].sel(prox_source_interact=name)
+                 + posterior["gamma_interact"].sel(country=country, prox_source_interact=name))
+    return u
 
-    det_names = []
-    for sc in SCENARIOS:
-        theta = theta_by_dim[sc["vary_dim"]] if sc["vary_dim"] else theta_ecol
-        z_pairs = [("low", Z_LOW), ("high", Z_HIGH)] if sc["vary_dim"] else [("fixed", 0.0)]
 
-        for c_idx, country in enumerate(country_coords):
-            for z_label, z_val in z_pairs:
-                p_total = 0.0
-                for comp in sc["components"]:
-                    delta_u = (
-                        option_utility(levels_of(comp["option_a"]), theta, c_idx, z_val, FRAMING_F)
-                        - option_utility(levels_of(comp["option_b"]), theta, c_idx, z_val, FRAMING_F)
-                    )
-                    p_total = p_total + comp["weight"] * pm.math.sigmoid(delta_u)
-                det_name = f"P_{sc['name']}_{country}_{z_label}"
-                pm.Deterministic(det_name, p_total)
-                det_names.append(det_name)
+def sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))
 
-# ---- posterior predictive sampling ----
 
-print("Sampling posterior predictive...")
-pred_tree = pm.sample_posterior_predictive(
-    idata,
-    model=pred_model,
-    var_names=det_names,
-    predictions=True,
-    random_seed=42,
-)
-
-pred_tree.to_netcdf(out_nc)
-print(f"Saved NetCDF: {out_nc}")
-
-# ---- extract results ----
-
-preds = pred_tree["predictions"]
-
+print("Computing scenario probabilities...")
 dfs = []
 for sc in SCENARIOS:
     z_labels = ("low", "high") if sc["vary_dim"] else ("fixed",)
     for country in country_coords:
         for z_label in z_labels:
-            vals = preds[f"P_{sc['name']}_{country}_{z_label}"].values  # (chain, draw)
+            zpt = {d: eval_points[(d, country)]["mean"] for d in VALUE_DIMS}
+            if sc["vary_dim"]:
+                zpt[sc["vary_dim"]] = eval_points[(sc["vary_dim"], country)][z_label]
+            p_total = 0.0
+            for comp in sc["components"]:
+                du = (option_utility(levels_of(comp["option_a"]), country, zpt)
+                      - option_utility(levels_of(comp["option_b"]), country, zpt))
+                p_total = p_total + comp["weight"] * sigmoid(du)
+            vals = np.asarray(p_total)            # (chain, draw)
             n_chains, n_draws = vals.shape
             dfs.append(pd.DataFrame({
                 "chain":      np.repeat(np.arange(n_chains), n_draws),
@@ -362,6 +363,21 @@ for sc in SCENARIOS:
 pred_df = pd.concat(dfs, ignore_index=True)
 pred_df.to_csv(out_csv, index=False)
 print(f"Saved CSV: {out_csv}")
+
+# evaluation points: posterior medians, in latent units (relative to the
+# pooled mean, as in the model) and in within-country SDs from the country mean
+ep_rows = []
+for (dim, country), pts in eval_points.items():
+    for label in ("low", "mean", "high"):
+        ep_rows.append({
+            "dim": dim, "country": country, "point": label,
+            "quantile": {"low": Q_LOW, "mean": np.nan, "high": Q_HIGH}[label],
+            "z_latent": float(pts[label].median()),
+            "within_country_sd": float(((pts[label] - pts["mean"]) / pts["sd"]).median()),
+        })
+ep_df = pd.DataFrame(ep_rows)
+ep_df.to_csv(out_points, index=False)
+print(f"Saved evaluation points: {out_points}")
 
 # ---- helpers ----
 
@@ -404,11 +420,16 @@ L.append(f"Generated : {datetime.now().strftime('%Y-%m-%d %H:%M')}")
 L.append(f"Posterior : {idata_path}")
 blank()
 L.append("Method")
-L.append("  pm.sample_posterior_predictive forwards each posterior draw through the")
-L.append("  utility formula in a PyMC prediction model. No new MCMC sampling.")
+L.append("  Each posterior draw is forwarded through the utility formula (no new MCMC).")
 L.append("  Positional bias (alpha) dropped — survey mechanics, not attribute-driven.")
-L.append(f"  z_low = {Z_LOW}, z_high = {Z_HIGH} (SD units from population mean, latent scale),")
-L.append("  used only for scenarios that vary a value dimension.")
+L.append("  Evaluation point: all value dimensions at the country's own mean (per draw).")
+L.append(f"  Varied dimension: country's own {Q_LOW:.0%} (low) and {Q_HIGH:.0%} (high) percentile,")
+L.append("  other dimensions at the country mean.")
+blank()
+L.append("Evaluation points (posterior median; z = latent relative to pooled mean;")
+L.append("  sd = within-country SDs from the country mean)")
+for _, r in ep_df.iterrows():
+    L.append(f"    {r.dim:<7}{r.country:<12}{r.point:<5}  z = {r.z_latent:+.3f}   sd = {r.within_country_sd:+.2f}")
 blank()
 
 for hyp in sorted({sc["hypothesis"] for sc in SCENARIOS}):
@@ -428,9 +449,9 @@ for hyp in sorted({sc["hypothesis"] for sc in SCENARIOS}):
                     f"A={comp['option_a']}  B={comp['option_b'] or '(all reference levels)'}"
                 )
         if sc["vary_dim"]:
-            L.append(f"  Varying  : {sc['vary_dim']} (low={Z_LOW}, high={Z_HIGH})")
+            L.append(f"  Varying  : {sc['vary_dim']} (low = country {Q_LOW:.0%} pct, high = {Q_HIGH:.0%} pct)")
         else:
-            L.append("  Varying  : none (fixed at population mean)")
+            L.append("  Varying  : none (all values at the country mean)")
         blank()
 
         for country in country_coords:
@@ -439,8 +460,8 @@ for hyp in sorted({sc["hypothesis"] for sc in SCENARIOS}):
             if sc["vary_dim"]:
                 p_lo = sub[sub.z_level == "low"]["prob"].values
                 p_hi = sub[sub.z_level == "high"]["prob"].values
-                L.append(fmt_p(p_lo, f"P(choose A over B) | z = {Z_LOW}  (low)"))
-                L.append(fmt_p(p_hi, f"P(choose A over B) | z = {Z_HIGH} (high)"))
+                L.append(fmt_p(p_lo, f"P(choose A over B) | {Q_LOW:.0%} pct (low)"))
+                L.append(fmt_p(p_hi, f"P(choose A over B) | {Q_HIGH:.0%} pct (high)"))
                 L.append(fmt_dp(p_hi - p_lo, "ΔP (high − low)"))
             else:
                 p_fixed = sub[sub.z_level == "fixed"]["prob"].values
