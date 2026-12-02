@@ -136,8 +136,8 @@ plot_data <- bind_rows(plot_data, header_rows) |>
     level_base = factor(level_base, levels = y_struct$levels),
     fill_group = case_when(
       is.na(attribute)  ~ NA_character_,
-      framing == "purpose" & grepl("source_purpose", as.character(level_base)) ~ "sp_purpose",
-      grepl("source_purpose", as.character(level_base)) ~ "sp_source",
+      framing == "source" & grepl("source_purpose", as.character(level_base)) ~ "sp_source",
+      grepl("source_purpose", as.character(level_base)) ~ "sp_purpose",
       TRUE ~ attribute
     )
   )
@@ -151,8 +151,8 @@ row1_values <- c(
 )
 row1_labels <- c(
   "attr_vicinity" = attr_display[["attr_vicinity"]],
-  "sp_source"     = paste(attr_display[["attr_source_purpose"]], "(purpose framing)"),
-  "sp_purpose"    = paste(attr_display[["attr_source_purpose"]], "(source framing)")
+  "sp_source"     = paste(attr_display[["attr_source_purpose"]], "(source framing)"),
+  "sp_purpose"    = paste(attr_display[["attr_source_purpose"]], "(purpose framing)")
 )
 
 # Row 2 legend (colour): remaining four attributes
@@ -185,7 +185,7 @@ ggplot(
   )
 ) +
   stat_halfeye(
-    data           = \(d) filter(d, framing != "purpose"),
+    data           = \(d) filter(d, framing != "source"),    # faded: purpose framing / other
     slab_alpha     = slab_alpha_f,
     point_alpha    = point_alpha,
     interval_alpha = point_alpha,
@@ -196,7 +196,7 @@ ggplot(
     na.rm          = TRUE
   ) +
   stat_halfeye(
-    data           = \(d) filter(d, framing == "purpose"),
+    data           = \(d) filter(d, framing == "source"),    # opaque: source framing
     slab_alpha     = slab_alpha,
     point_alpha    = point_alpha,
     interval_alpha = point_alpha,
@@ -229,8 +229,9 @@ ggplot(
     guide    = guide_legend(
       nrow         = 1,
       override.aes = list(
-        fill   = c(attr_colours["attr_vicinity"], sp_light, attr_colours["attr_source_purpose"]),
-        alpha  = c(0.7, 1.0, 0.7),
+        # order = row1_breaks: vicinity, source framing (dark), purpose framing (light)
+        fill   = c(attr_colours["attr_vicinity"], attr_colours["attr_source_purpose"], sp_light),
+        alpha  = c(0.7, 0.7, 1.0),
         colour = NA,
         size   = 5
       ),

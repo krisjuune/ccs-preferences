@@ -139,8 +139,8 @@ other_data <- country_data |>
     ),
     attribute  = sapply(gsub("_(source|purpose)$", "", level), get_attribute),
     fill_group = case_when(
-      framing == "purpose" & grepl("source_purpose", level) ~ "sp_purpose",
-      grepl("source_purpose", level)                        ~ "sp_source",
+      framing == "source" & grepl("source_purpose", level) ~ "sp_source",
+      grepl("source_purpose", level)                       ~ "sp_purpose",
       TRUE ~ attribute
     ),
     framing_data  = framing,
@@ -186,8 +186,8 @@ plot_data <- bind_rows(prox_data, other_data, header_rows) |>
 prox_light <- colorRampPalette(c(attr_colours[["attr_vicinity"]], "white"))(10)[8]
 
 # Row 1: proximity (domestic=full, foreign=light) + source/purpose framing split
-# sp_purpose (source framing = full/dark colour) listed first, matching prox convention
-row1_breaks <- c("prox_domestic", "prox_foreign", "sp_purpose", "sp_source")
+# source framing (full/dark colour) listed first, matching the prox convention
+row1_breaks <- c("prox_domestic", "prox_foreign", "sp_source", "sp_purpose")
 row1_values <- c(
   "prox_domestic" = attr_colours[["attr_vicinity"]],
   "prox_foreign"  = attr_colours[["attr_vicinity"]],
@@ -197,8 +197,8 @@ row1_values <- c(
 row1_labels <- c(
   "prox_domestic" = paste(attr_display[["attr_vicinity"]], "(domestic CO<sub>2</sub>)"),
   "prox_foreign"  = paste(attr_display[["attr_vicinity"]], "(foreign CO<sub>2</sub>)"),
-  "sp_purpose"    = paste(attr_display[["attr_source_purpose"]], "(source framing)"),
-  "sp_source"     = paste(attr_display[["attr_source_purpose"]], "(purpose framing)")
+  "sp_source"     = paste(attr_display[["attr_source_purpose"]], "(source framing)"),
+  "sp_purpose"    = paste(attr_display[["attr_source_purpose"]], "(purpose framing)")
 )
 
 # Row 2: remaining four attributes
@@ -253,10 +253,10 @@ ggplot(
     stroke         = 1.3,
     na.rm          = TRUE
   ) +
-  # faded half-scale layer: foreign proximity + source-framing sp
+  # faded half-scale layer: foreign proximity + purpose-framing sp
   # Half scale (0.45) so two overlapping distributions match the visual weight of one full-scale row
   stat_halfeye(
-    data           = \(d) filter(d, framing_data %in% c("foreign", "source")),
+    data           = \(d) filter(d, framing_data %in% c("foreign", "purpose")),
     slab_alpha     = slab_alpha_f,
     scale          = 0.45,
     point_alpha    = point_alpha,
@@ -269,9 +269,9 @@ ggplot(
     stroke         = 1.3,
     na.rm          = TRUE
   ) +
-  # opaque half-scale layer: domestic proximity + purpose-framing sp
+  # opaque half-scale layer: domestic proximity + source-framing sp
   stat_halfeye(
-    data           = \(d) filter(d, framing_data %in% c("domestic", "purpose")),
+    data           = \(d) filter(d, framing_data %in% c("domestic", "source")),
     slab_alpha     = slab_alpha,
     scale          = 0.45,
     point_alpha    = point_alpha,
