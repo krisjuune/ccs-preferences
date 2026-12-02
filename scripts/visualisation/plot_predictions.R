@@ -221,7 +221,9 @@ h2_data <- pred_data |>
 
 plot_by_z(h2_data, "Predicted probability of choosing local siting",
           facet_var = "comparison_label", facet_ncol = 2,
-          legend_title = "Socio-ecological values")
+          legend_title = "Socio-ecological values",
+          x_breaks = c(0.25, 0.5, 0.75), x_limits = c(0.25, 0.75)) +
+  theme(panel.spacing.x = unit(1.5, "lines"))
 
 ggsave(
   "output/plots/predictions_proximity.png",
