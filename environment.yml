@@ -19,6 +19,7 @@ dependencies:
   - r-lavaan
   - r-ggh4x
   - r-patchwork
+  - r-svglite
   - pip
   - pip:
     - snakemake

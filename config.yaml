@@ -54,6 +54,7 @@ plots:
   fig_width: 10        # standard width (inches) for single-panel figures
   fig_width_wide: 14   # standard width (inches) for faceted/multi-panel figures
   dpi: 300
+  save_svg: true      # also write .svg versions of the four main figures
   ci_width: 0.89
   point_size: 4
   point_alpha: 0.9

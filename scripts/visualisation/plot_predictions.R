@@ -18,6 +18,15 @@ fig_width    <- plt$fig_width
 fig_width_w  <- plt$fig_width_wide
 dpi_val      <- plt$dpi
 
+# save the current plot as .png and, if plots$save_svg is on, also as .svg
+save_svg <- isTRUE(plt$save_svg)
+save_fig <- function(png_path, width, height, svg = save_svg) {
+  ggsave(png_path, width = width, height = height, dpi = dpi_val, bg = "white")
+  if (svg) {
+    ggsave(sub("\\.png$", ".svg", png_path), width = width, height = height, bg = "white")
+  }
+}
+
 # ---- load data ----
 
 pred_data <- read_csv(
@@ -225,10 +234,7 @@ plot_by_z(h2_data, "Predicted probability of choosing local siting",
           x_breaks = c(0.25, 0.5, 0.75), x_limits = c(0.25, 0.75)) +
   theme(panel.spacing.x = unit(1.5, "lines"))
 
-ggsave(
-  "output/plots/predictions_proximity.png",
-  width = fig_width_w, height = 4, dpi = dpi_val, bg = "white"
-)
+save_fig("output/plots/predictions_proximity.png", width = fig_width_w, height = 4)
 
 # ==== H1: inclusive design (inclusive / neutral / extractive bundle) ====
 # Forest-plot layout: rows = bundles (labelled on the left of panel a), two
@@ -264,7 +270,8 @@ design_cols <- unname(unlist(plt$attr_labels)[c("attr_engagement", "attr_costs",
 # (one row per design; cells may contain "\n" for country-specific levels).
 x_window <- c(0.15, 0.85)   # design figures: zoomed probability axis
 
-make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) {
+make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
+                               svg = save_svg) {
 
   h1_data <- pred |>
     filter(hypothesis == "H1", z_level == "fixed") |>
@@ -378,11 +385,8 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6) 
   p_abroad + p_region + p_table +
     plot_layout(widths = c(1, 1, table_width), axis_titles = "collect")
 
-  ggsave(
-    out_path,
-    width = fig_width_w * (1 + 0.15 * table_width / 1.6), height = 5.5,
-    dpi = dpi_val, bg = "white"
-  )
+  save_fig(out_path, width = fig_width_w * (1 + 0.15 * table_width / 1.6),
+           height = 5.5, svg = svg)
 }
 
 # ---- main figure: designs from the pooled part-worths ----
@@ -445,7 +449,7 @@ robust_pred <- read_csv("output/predictions/design_robustness_scenarios.csv",
 
 make_design_figure(robust_pred, robust_table,
                    "output/plots/supp_figs/predictions_design_robustness.png",
-                   table_width = 2.1)
+                   table_width = 2.1, svg = FALSE)   # SI figure: png only
 
 # ==== H3: domain-matching — CO2 origin, cost responsibility & siting ====
 # rationale (both non-baseline levels) x all three value dimensions,
@@ -494,7 +498,4 @@ plot_by_z(h3_data, "Predicted probability of choosing the given level",
           x_limits_by_col = list("Cost responsibility on polluters" = c(0.3, 0.8))) +
   theme(plot.margin = margin(10, 30, 10, 10), panel.spacing.x = unit(1.5, "lines"))
 
-ggsave(
-  "output/plots/predictions_values.png",
-  width = fig_width_w, height = 10, dpi = dpi_val, bg = "white"
-)
+save_fig("output/plots/predictions_values.png", width = fig_width_w, height = 10)

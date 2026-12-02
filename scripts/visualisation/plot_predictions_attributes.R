@@ -16,6 +16,15 @@ ci_width     <- plt$ci_width
 base_size    <- plt$base_size
 fig_width_w  <- plt$fig_width_wide
 dpi_val      <- plt$dpi
+
+# save the current plot as .png and, if plots$save_svg is on, also as .svg
+save_svg <- isTRUE(plt$save_svg)
+save_fig <- function(png_path, width, height, svg = save_svg) {
+  ggsave(png_path, width = width, height = height, dpi = dpi_val, bg = "white")
+  if (svg) {
+    ggsave(sub("\\.png$", ".svg", png_path), width = width, height = height, bg = "white")
+  }
+}
 sp_light     <- plt$sp_source_light
 
 baseline_level_names <- c(
@@ -354,7 +363,4 @@ ggplot(
     legend.box.just      = "center"
   )
 
-ggsave(
-  "output/plots/predictions_attributes.png",
-  width = fig_width_w, height = 10, dpi = dpi_val, bg = "white"
-)
+save_fig("output/plots/predictions_attributes.png", width = fig_width_w, height = 10)

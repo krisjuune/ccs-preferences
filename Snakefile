@@ -1,10 +1,14 @@
 configfile: "config.yaml"
 
+# .svg versions of the four main figures (config: plots.save_svg)
+SVG = config["plots"].get("save_svg", False)
+def with_svg(*pngs):
+    return list(pngs) + ([p[:-4] + ".svg" for p in pngs] if SVG else [])
+
 
 rule all:
     input:
         "output/plots/supp_figs/partworths.png",
-        "output/plots/predictions_attributes.png",
         "output/plots/supp_figs/theta_forest.png",
         "output/plots/supp_figs/theta_heatmap.png",
         "output/plots/supp_figs/value_distributions.png",
@@ -12,9 +16,12 @@ rule all:
         "output/plots/supp_figs/predictions_design_robustness.png",
         "output/tables/design_robustness.tex",
         "output/plots/supp_figs/factor_loadings.png",
-        "output/plots/predictions_proximity.png",
-        "output/plots/predictions_design.png",
-        "output/plots/predictions_values.png",
+        with_svg(
+            "output/plots/predictions_attributes.png",
+            "output/plots/predictions_proximity.png",
+            "output/plots/predictions_design.png",
+            "output/plots/predictions_values.png",
+        ),
         "output/tables/sample_description.tex",
         "output/tables/model_diagnostics.tex",
         "output/tables/country_gap_decomposition.tex",
@@ -229,7 +236,7 @@ rule plot_predictions_attributes:
         "output/data/posteriors_country_total.csv",
         "output/data/posteriors_interact_conditional.csv",
     output:
-        "output/plots/predictions_attributes.png",
+        with_svg("output/plots/predictions_attributes.png"),
     shell:
         "Rscript scripts/visualisation/plot_predictions_attributes.R"
 
@@ -255,9 +262,11 @@ rule plot_predictions:
         "output/predictions/design_robustness_scenarios.csv",
         "output/predictions/design_robustness_levels.csv",
     output:
-        "output/plots/predictions_proximity.png",
-        "output/plots/predictions_design.png",
-        "output/plots/predictions_values.png",
+        with_svg(
+            "output/plots/predictions_proximity.png",
+            "output/plots/predictions_design.png",
+            "output/plots/predictions_values.png",
+        ),
         "output/plots/supp_figs/predictions_design_robustness.png",
     shell:
         "Rscript scripts/visualisation/plot_predictions.R"
