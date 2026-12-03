@@ -22,14 +22,20 @@ run_full_interaction_model: false
 # country-effect comparison, not the repo's main plots.
 run_no_values_model: false
 
-# Revision item 1: country-specific delta (framing) and theta (value
-# moderation) with partial pooling, compared against a pooled variant fitted
-# on the same respondents. Feeds the SI table country_specific_effects.tex;
-# the paper's main results use the pooled main_hybrid_choice_model.
+# SI comparison (revision item 1): the main model has country-specific delta
+# and theta (partially pooled); this fits the fully pooled variant (single
+# delta and theta) on the same respondents for the SI table
+# country_specific_effects.tex. (The "country" variant of this rule is now
+# the main model and is not fitted separately.)
+# Exploratory (SI): refit the main model with a socio-ecological x proximity x
+# CO2-origin interaction and plot the proximity predictions from it
+# (supp_figs/predictions_proximity_ecol_robustness.png).
+run_ecol_origin_model: true
+
 country_specific_model:
   run: true
   subsample_frac: 1.0   # < 1 draws this fraction of respondents per country
-  centring: "grand"     # "grand": pooled mean, so the pooled variant = main model spec; "within": per country
+  centring: "grand"     # "grand": pooled mean, as in the main model; "within": per country
   # draws / tune default to the mcmc block below; override here for quick runs
   # draws: 500
   # tune: 500

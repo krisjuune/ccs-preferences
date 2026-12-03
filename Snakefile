@@ -14,6 +14,10 @@ rule all:
         "output/plots/supp_figs/value_distributions.png",
         "output/plots/supp_figs/interact_proximity.png",
         "output/plots/supp_figs/predictions_design_robustness.png",
+        (
+            "output/plots/supp_figs/predictions_proximity_ecol_robustness.png"
+            if config.get("run_ecol_origin_model", False) else []
+        ),
         "output/tables/design_robustness.tex",
         "output/plots/supp_figs/factor_loadings.png",
         with_svg(
@@ -148,7 +152,8 @@ if config.get("country_specific_model", {}).get("run", False):
     rule compare_country_specific:
         input:
             pooled="output/data/inference_country_specific_pooled.nc",
-            country="output/data/inference_country_specific_country.nc",
+            # the main model is the country-specific model
+            country="output/data/inference_main_hybrid_choice.nc",
         output:
             txt="output/tables/compare_country_specific.txt",
             csv="output/tables/compare_country_specific_theta.csv",
@@ -159,11 +164,45 @@ if config.get("country_specific_model", {}).get("run", False):
     rule country_specific_table:
         input:
             pooled="output/data/inference_country_specific_pooled.nc",
-            country="output/data/inference_country_specific_country.nc",
+            # the main model is the country-specific model
+            country="output/data/inference_main_hybrid_choice.nc",
         output:
             "output/tables/country_specific_effects.tex",
         script:
             "scripts/tables/country_specific_table.py"
+
+
+# Exploratory (SI): main model + socio-ecological x proximity x CO2-origin
+# interaction, its predictions and the proximity figure from them.
+if config.get("run_ecol_origin_model", False):
+    rule ecol_origin_choice_model:
+        input:
+            "data/hcm_input.csv",
+        output:
+            "output/data/inference_ecol_origin_choice.nc",
+        params:
+            ecol_origin=True,
+        script:
+            "scripts/analysis/main_hybrid_choice_model.py"
+
+    rule predict_scenarios_ecol_origin:
+        input:
+            idata="output/data/inference_ecol_origin_choice.nc",
+            hcm_input="data/hcm_input.csv",
+        output:
+            csv="output/predictions/ecol_origin/prediction_scenarios.csv",
+            txt="output/predictions/ecol_origin/prediction_scenarios.txt",
+            points="output/predictions/ecol_origin/evaluation_points.csv",
+        script:
+            "scripts/postprocessing/predict_scenarios.py"
+
+    rule plot_proximity_ecol_origin:
+        input:
+            "output/predictions/ecol_origin/prediction_scenarios.csv",
+        output:
+            "output/plots/supp_figs/predictions_proximity_ecol_robustness.png",
+        shell:
+            "Rscript scripts/visualisation/plot_proximity_ecol_origin.R"
 
 
 rule postprocess_interactions:
