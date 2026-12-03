@@ -19,10 +19,10 @@ dpi_val      <- plt$dpi
 
 # save the current plot as .png and, if plots$save_svg is on, also as .svg
 save_svg <- isTRUE(plt$save_svg)
-save_fig <- function(png_path, width, height, svg = save_svg) {
-  ggsave(png_path, width = width, height = height, dpi = dpi_val, bg = "white")
+save_fig <- function(png_path, width, height, svg = save_svg, plot = ggplot2::last_plot()) {
+  ggsave(png_path, plot = plot, width = width, height = height, dpi = dpi_val, bg = "white")
   if (svg) {
-    ggsave(sub("\\.png$", ".svg", png_path), width = width, height = height, bg = "white")
+    ggsave(sub("\\.png$", ".svg", png_path), plot = plot, width = width, height = height, bg = "white")
   }
 }
 sp_light     <- plt$sp_source_light

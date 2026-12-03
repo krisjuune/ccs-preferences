@@ -20,10 +20,10 @@ dpi_val      <- plt$dpi
 
 # save the current plot as .png and, if plots$save_svg is on, also as .svg
 save_svg <- isTRUE(plt$save_svg)
-save_fig <- function(png_path, width, height, svg = save_svg) {
-  ggsave(png_path, width = width, height = height, dpi = dpi_val, bg = "white")
+save_fig <- function(png_path, width, height, svg = save_svg, plot = ggplot2::last_plot()) {
+  ggsave(png_path, plot = plot, width = width, height = height, dpi = dpi_val, bg = "white")
   if (svg) {
-    ggsave(sub("\\.png$", ".svg", png_path), width = width, height = height, bg = "white")
+    ggsave(sub("\\.png$", ".svg", png_path), plot = plot, width = width, height = height, bg = "white")
   }
 }
 
@@ -213,28 +213,11 @@ plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_titl
   p
 }
 
-# ==== H2: proximity x ecological orientation ====
-# Pooled "locally sited" quantity (your municipality or your region, equal
-# weight), same as H1. Two panels: vs. abroad and vs. another region.
-# (A vicinity x source_purpose x country crossed version — domestic vs.
-# foreign CO2 as rows — was tried and reverted: the ecol-conditioning effect
-# was essentially identical either way, a null result not directly relevant
-# to H2. See predict_scenarios.py's H2 docstring note.)
+# ==== H2: proximity x ecological orientation, by CO2 origin ====
+# (figure code shared with the SI variant: proximity_figure.R)
 
-h2_data <- pred_data |>
-  filter(scenario %in% c("proximity_ecol_vs_abroad", "proximity_ecol_vs_region")) |>
-  mutate(
-    dim               = "ecol",
-    comparison_label  = comparison_label_from_scenario(scenario)
-  )
-
-plot_by_z(h2_data, "Predicted probability of choosing local siting",
-          facet_var = "comparison_label", facet_ncol = 2,
-          legend_title = "Socio-ecological values",
-          x_breaks = c(0.25, 0.5, 0.75), x_limits = c(0.25, 0.75)) +
-  theme(panel.spacing.x = unit(1.5, "lines"))
-
-save_fig("output/plots/predictions_proximity.png", width = fig_width_w, height = 4)
+source("scripts/visualisation/proximity_figure.R")
+make_proximity_figure(pred_data, "output/plots/predictions_proximity.png")
 
 # ==== H1: inclusive design (inclusive / neutral / extractive bundle) ====
 # Forest-plot layout: rows = bundles (labelled on the left of panel a), two
