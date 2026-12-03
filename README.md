@@ -55,9 +55,6 @@ snakemake --cores 4 -R plot_partworths
      (measurement model + value-moderated choice model) plus the proximity ×
      Source/Purpose × country three-way interaction, plus a per-person
      hierarchical left-choice positional bias (`alpha`). Always runs.
-   - `base_hybrid_choice_model.py` — the same HCM without the interaction
-     term. Optional, off by default (`run_base_model: false`), kept only for
-     comparison against the main model.
    - `full_interaction_choice_model.py` — all pairwise attribute-level
      interactions, no three-way term, also with the `alpha` left-choice
      bias term. Optional, off by default (`run_full_interaction_model: false`).
@@ -74,13 +71,12 @@ snakemake --cores 4 -R plot_partworths
 ## Configuration (`config.yaml`)
 
 - `raw_data` — paths to the raw CH/CN survey export files.
-- `run_basic_model` / `run_base_model` / `run_full_interaction_model`
-  — toggle optional model variants on/off (all default `false`).
+- `run_basic_model` / `run_full_interaction_model`
+  — toggle optional model variants on/off (both default `false`).
   `main_hybrid_choice_model` is not behind a flag — it always runs.
 - `coding` — `"sum_to_zero"` or `"reference_level"`, controls how attribute
-  levels are dummy-coded for `base_hybrid_choice_model.py` and
-  `basic_choice_model.py` (see either for the baseline level chosen per
-  attribute). `main_hybrid_choice_model.py` always uses reference-level
+  levels are dummy-coded for `basic_choice_model.py` (see it for the
+  baseline level chosen per attribute). `main_hybrid_choice_model.py` always uses reference-level
   coding, since the interaction terms need an unambiguous baseline.
 - `mcmc` — sampler settings (`seed`, `draws`, `tune`, `chains`, `cores`),
   shared by all choice models.

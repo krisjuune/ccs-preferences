@@ -34,10 +34,6 @@ rule all:
         "output/plots/supp_figs/value_correlations.png",
         "output/tables/measurement_invariance.tex",
         (
-            "output/data/inference_base_hybrid_choice.nc"
-            if config.get("run_base_model", False) else []
-        ),
-        (
             "output/data/inference_full_interaction_choice.nc"
             if config.get("run_full_interaction_model", False) else []
         ),
@@ -95,18 +91,6 @@ rule basic_choice_model:
         "output/data/inference_basic_choice.nc",
     script:
         "scripts/analysis/basic_choice_model.py"
-
-
-# Optional, off by default — base HCM without the interaction term, kept for
-# comparison against main_hybrid_choice_model below.
-if config.get("run_base_model", False):
-    rule base_hybrid_choice_model:
-        input:
-            "data/hcm_input.csv",
-        output:
-            "output/data/inference_base_hybrid_choice.nc",
-        script:
-            "scripts/analysis/base_hybrid_choice_model.py"
 
 
 # Main model: the HCM plus the proximity x Source/Purpose x country

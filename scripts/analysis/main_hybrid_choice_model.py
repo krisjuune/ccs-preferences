@@ -18,9 +18,6 @@ added only to utility_left (right is the reference).
 Always uses reference level coding regardless of the global `coding` config
 setting, because reference level gives clean, unambiguous interaction
 estimates.
-
-See base_hybrid_choice_model.py for the same model without the interaction
-term (optional, for comparison; toggle via run_base_model in config.yaml).
 """
 import os
 
