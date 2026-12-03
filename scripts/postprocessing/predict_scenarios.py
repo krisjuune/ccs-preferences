@@ -28,14 +28,15 @@ Scenarios map onto the paper's four hypotheses:
       combination). Two comparators: abroad (the model's reference level)
       and another region (a non-baseline level, also domestic but not
       local to the respondent).
-  H2 (proximity_ecol_vs_abroad / proximity_ecol_vs_region) — does
-      proximity aversion narrow as ecological orientation increases? Same
-      pooled "locally sited" quantity and two comparators as H1, varied
-      across low/high ecological orientation instead of design bundle.
-      (A vicinity x source_purpose x country crossed version — domestic vs.
-      foreign CO2 — was tried and found null: the ecol-conditioning effect
-      is essentially identical either way, and not a direct test of H2, so
-      it was reverted rather than kept as a permanent fourth dimension.)
+  H2 (proximity_ecol_vs_abroad / proximity_ecol_vs_region, and the
+      *_foreign versions) — does proximity aversion narrow as ecological
+      orientation increases? Same pooled "locally sited" quantity and two
+      comparators as H1, varied across low/high ecological orientation
+      instead of design bundle. Computed separately for domestic CO2 and for
+      foreign CO2 (foreign CO2 in both options, so each is local vs distant
+      siting for that CO2 origin), because of the strong proximity x
+      source/purpose interaction. Values do not interact with CO2 origin in
+      the model, so the low-high shift is similar for both; the level differs.
   H3 (costs_lreco / costs_galtan / costs_ecol / source_lreco /
       source_galtan / source_ecol / reason_costefficient_lreco /
       reason_costefficient_galtan / reason_costefficient_ecol /
@@ -171,6 +172,20 @@ SCENARIOS = [
         components=local_components(NEUTRAL_BUNDLE, {"vicinity": "another region"}),
         vary_dim="ecol",
     ),
+    # same with foreign CO2 in BOTH options, so the contrast is local vs
+    # distant siting for foreign CO2 (proximity x source/purpose interaction)
+    dict(
+        name="proximity_ecol_vs_abroad_foreign", hypothesis="H2",
+        components=local_components({"source_purpose": "foreign"},
+                                    {"source_purpose": "foreign"}),
+        vary_dim="ecol",
+    ),
+    dict(
+        name="proximity_ecol_vs_region_foreign", hypothesis="H2",
+        components=local_components({"source_purpose": "foreign"},
+                                    {"vicinity": "another region", "source_purpose": "foreign"}),
+        vary_dim="ecol",
+    ),
     dict(
         name="design_inclusive_vs_abroad", hypothesis="H1",
         components=local_components(INCLUSIVE_BUNDLE, {}),
@@ -275,9 +290,12 @@ VALUE_DIMS = {   # short name -> (latent variable, theta variable)
 # ---- load posterior ----
 
 print("Loading posterior...")
-_vars = (["beta", "gamma", "delta", "beta_interact", "gamma_interact"]
+_vars = (["beta", "gamma", "delta", "delta_country", "beta_interact", "gamma_interact"]
          + [t for _, t in VALUE_DIMS.values()] + [l for l, _ in VALUE_DIMS.values()])
-posterior = xr.open_dataset(idata_path, group="posterior")[_vars].load()
+_ds = xr.open_dataset(idata_path, group="posterior")
+# optional: socio-ecological x proximity x CO2-origin term (ecol_origin variant)
+_vars += [v for v in ("theta_ecol_interact",) if v in _ds]
+posterior = _ds[_vars].load()
 
 country_coords = [str(c) for c in posterior["gamma"].country.values]
 interact_coords = {str(i) for i in posterior["beta_interact"].prox_source_interact.values}
@@ -317,17 +335,23 @@ def option_utility(levels, country, zpt):
     for lvl in levels:
         u = u + posterior["beta"].sel(level=lvl) + posterior["gamma"].sel(country=country, level=lvl)
         for dim, (_, th) in VALUE_DIMS.items():
-            u = u + posterior[th].sel(level=lvl) * zpt[dim]
+            theta_l = posterior[th].sel(level=lvl)
+            if "country" in theta_l.dims:            # country-specific theta
+                theta_l = theta_l.sel(country=country)
+            u = u + theta_l * zpt[dim]
         if lvl.startswith("attr_vicinity"):
             prox_level = lvl
         if lvl.startswith("attr_source_purpose"):
             source_level = lvl
-            u = u + posterior["delta"] * FRAMING_F
+            u = u + posterior["delta_country"].sel(country=country) * FRAMING_F
     if prox_level and source_level:
         name = f"{prox_level}::{source_level}"
         assert name in interact_coords, name
         u = u + (posterior["beta_interact"].sel(prox_source_interact=name)
                  + posterior["gamma_interact"].sel(country=country, prox_source_interact=name))
+        if "theta_ecol_interact" in posterior:   # ecol_origin variant only
+            u = u + (posterior["theta_ecol_interact"].sel(country=country, prox_source_interact=name)
+                     * zpt["ecol"])
     return u
 
 

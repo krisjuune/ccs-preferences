@@ -3,7 +3,8 @@ MCMC diagnostics table for the main hybrid choice model.
 
 Outputs a LaTeX longtable with Mean, SD, ESS_bulk, ESS_tail, and R_hat for
 all structural parameters: alpha (population-level), beta, gamma, delta,
-beta_interact, gamma_interact, and theta_lreco / theta_galtan / theta_ecol.
+beta_interact, gamma_interact, theta_lreco / theta_galtan / theta_ecol
+(country-specific), delta per country and the pooling scales tau_theta.
 Individual-level alpha and latent variables are excluded.
 
 Run: python scripts/tables/model_diagnostics.py
@@ -82,9 +83,9 @@ idata = az.from_netcdf(idata_path)
 
 var_names = [
     "alpha_mu", "alpha_sigma",
-    "beta", "delta", "beta_interact",
+    "beta", "delta", "delta_diff", "delta_country", "beta_interact",
     "gamma", "gamma_interact",
-    "theta_lreco", "theta_galtan", "theta_ecol",
+    "theta_lreco", "theta_galtan", "theta_ecol", "tau_theta",
 ]
 
 print("Computing MCMC diagnostics...")
@@ -160,7 +161,10 @@ GROUPS = [
     ]),
     ("Main effects ($\\beta$)", rows_matching("beta")),
     ("CO\\textsubscript{2} framing ($\\delta$)", [
-        ("Framing effect", "delta"),
+        ("Framing effect (mean of countries)", "delta"),
+        ("China", "delta_country[china]"),
+        ("Switzerland", "delta_country[switzerland]"),
+        ("Difference (Switzerland $-$ China)", "delta_diff"),
     ]),
     ("Proximity $\\times$ framing interactions ($\\beta_{\\times}$)",
         rows_matching("beta_interact")),
@@ -172,12 +176,18 @@ GROUPS = [
         rows_matching("gamma_interact", country="china")),
     ("Country $\\times$ proximity $\\times$ framing ($\\gamma_{\\times}$) --- Switzerland",
         rows_matching("gamma_interact", country="switzerland")),
-    ("Value moderation, left-right economics ($\\theta_\\text{lreco}$)",
-        rows_matching("theta_lreco")),
-    ("Value moderation, GAL-TAN ($\\theta_\\text{galtan}$)",
-        rows_matching("theta_galtan")),
-    ("Value moderation, socio-ecological ($\\theta_\\text{ecol}$)",
-        rows_matching("theta_ecol")),
+] + [
+    (f"Value moderation, {lbl} ($\\theta_\\text{{{dim}}}$) --- {cname}",
+     rows_matching(f"theta_{dim}", country=ckey))
+    for dim, lbl in (("lreco", "socio-economic"), ("galtan", "socio-cultural"),
+                     ("ecol", "socio-ecological"))
+    for ckey, cname in (("china", "China"), ("switzerland", "Switzerland"))
+] + [
+    ("Partial pooling of country differences in $\\theta$ ($\\tau$)", [
+        ("Socio-economic", "tau_theta[lreco]"),
+        ("Socio-cultural", "tau_theta[galtan]"),
+        ("Socio-ecological", "tau_theta[socio_ecol]"),
+    ]),
 ]
 
 # ---- build LaTeX ----

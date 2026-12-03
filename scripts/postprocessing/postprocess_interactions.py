@@ -96,7 +96,8 @@ def compute_indirect(posterior, hcm_df, levels, n_chains, n_draws):
         for country in countries:
             ids = id_to_country[id_to_country == country].index.values
             country_mean = latent.sel(individual=ids).mean(dim="individual")
-            totals[country] = totals[country] + theta * (country_mean - global_mean)
+            th = theta.sel(country=country) if "country" in theta.dims else theta
+            totals[country] = totals[country] + th * (country_mean - global_mean)
 
     result = {}
     zeros = np.zeros(n_chains * n_draws)

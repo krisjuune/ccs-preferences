@@ -123,7 +123,9 @@ def extract_country(posterior, model_name):
     """
     beta = posterior["beta"]   # (chain, draw, level)
     gamma = posterior["gamma"] # (chain, draw, country, level)
-    delta = posterior["delta"] # (chain, draw) — scalar
+    # country-specific framing effect if the model has one (main model),
+    # otherwise the pooled scalar delta
+    delta_all = posterior["delta_country"] if "delta_country" in posterior else posterior["delta"]
 
     sp_levels   = [l for l in beta.level.values if "source_purpose" in str(l)]
     # fix: match extract_beta logic so reference_level gets contrast 1.0 not -0.5
@@ -140,6 +142,7 @@ def extract_country(posterior, model_name):
     rows = []
     for country in gamma.country.values:
         base = beta + gamma.sel(country=country)  # (chain, draw, level)
+        delta = delta_all.sel(country=country) if "country" in delta_all.dims else delta_all
 
         # Average utility for all levels
         df = base.to_dataframe(name="value").reset_index()[["chain", "draw", "level", "value"]]
@@ -205,13 +208,18 @@ def extract_theta(posterior, model_name):
         param = f"theta_{dim}"
         if param not in posterior:
             continue
-        df = posterior[param].to_dataframe(name="value").reset_index()[["chain", "draw", "level", "value"]]
+        da = posterior[param]
+        if "country" in da.dims:   # country-specific theta (main model)
+            df = da.to_dataframe(name="value").reset_index()[["chain", "draw", "country", "level", "value"]]
+        else:                      # pooled theta: same for both countries
+            df = da.to_dataframe(name="value").reset_index()[["chain", "draw", "level", "value"]]
+            df["country"] = "pooled"
         df["model"] = model_name
         df["dim"] = dim
         rows.append(df)
 
     result = pd.concat(rows, ignore_index=True)
-    return result[["model", "dim", "level", "chain", "draw", "value"]]
+    return result[["model", "dim", "country", "level", "chain", "draw", "value"]]
 
 
 def extract_indirect(posterior, df, model_name):
@@ -257,7 +265,8 @@ def extract_indirect(posterior, df, model_name):
             ids_in_country = id_to_country[id_to_country == country].index.values
             country_mean = latent.sel(individual=ids_in_country).mean(dim="individual")
             centered = country_mean - global_mean       # (chain, draw)
-            totals[country] = totals[country] + theta * centered  # (chain, draw, level)
+            th = theta.sel(country=country) if "country" in theta.dims else theta
+            totals[country] = totals[country] + th * centered  # (chain, draw, level)
 
     rows = []
     for country, contribution in totals.items():
