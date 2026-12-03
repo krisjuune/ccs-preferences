@@ -12,7 +12,7 @@ rule all:
         "output/plots/supp_figs/theta_forest.png",
         "output/plots/supp_figs/theta_heatmap.png",
         "output/plots/supp_figs/value_distributions.png",
-        "output/plots/supp_figs/interact_proximity.png",
+        "output/plots/supp_figs/country_total.png",
         "output/plots/supp_figs/predictions_design_robustness.png",
         (
             "output/plots/supp_figs/predictions_proximity_ecol_robustness.png"
@@ -276,6 +276,7 @@ rule plot_predictions_attributes:
         "output/data/posteriors_interact_conditional.csv",
     output:
         with_svg("output/plots/predictions_attributes.png"),
+        "output/plots/supp_figs/country_total.png",
     shell:
         "Rscript scripts/visualisation/plot_predictions_attributes.R"
 
@@ -309,16 +310,6 @@ rule plot_predictions:
         "output/plots/supp_figs/predictions_design_robustness.png",
     shell:
         "Rscript scripts/visualisation/plot_predictions.R"
-
-
-# SI: proximity preferences for domestic vs foreign CO2, by country
-rule plot_interact_conditional:
-    input:
-        "output/data/posteriors_interact_conditional.csv",
-    output:
-        "output/plots/supp_figs/interact_proximity.png",
-    shell:
-        "Rscript scripts/visualisation/plot_interact_conditional.R"
 
 
 rule plot_theta_forest:

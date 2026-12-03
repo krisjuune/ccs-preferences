@@ -178,16 +178,15 @@ header_rows <- crossing(
 
 # ---- combine ----
 
-# Probability scale: each draw's utility difference vs the attribute's
-# reference level, at the country's mean value profile -> P(choose a profile
-# with this level over an otherwise identical profile with the reference
-# level) = logistic(difference).
-# Reference levels sit at 50%. Same posterior draws, only transformed.
+# Utility scale (SI figure): each draw's utility difference vs the attribute's
+# reference level, at the country's mean value profile.
 plot_data <- bind_rows(prox_data, other_data, header_rows) |>
-  mutate(
-    level_base = factor(level_base, levels = y_struct$levels),
-    value      = plogis(value)
-  )
+  mutate(level_base = factor(level_base, levels = y_struct$levels))
+
+# Probability scale (main figure): P(choose a profile with this level over an
+# otherwise identical profile with the reference level) = logistic(difference).
+# Reference levels sit at 50%. Same posterior draws, only transformed.
+plot_data_prob <- plot_data |> mutate(value = plogis(value))
 
 # ---- legend setup ----
 
@@ -236,8 +235,12 @@ baseline_df <- if (coding == "reference_level") {
 
 # ---- plot ----
 
-ggplot(
-  plot_data,
+# make_attr_plot(): the attribute-level figure for a given scale.
+# pd: plot data; ref_x: position of the reference levels / dashed line;
+# x_layers: x scale (and zoom); x_lab: axis title (markdown).
+make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
+  ggplot(
+  pd,
   aes(
     x      = value,
     y      = level_base,
@@ -293,11 +296,11 @@ ggplot(
     stroke         = 1.3,
     na.rm          = TRUE
   ) +
-  geom_vline(xintercept = 0.5, linetype = "dashed", color = "grey40", linewidth = 0.5) +
+  geom_vline(xintercept = ref_x, linetype = "dashed", color = "grey40", linewidth = 0.5) +
   {if (!is.null(baseline_df))
     geom_point(
       data  = baseline_df,
-      aes(x = 0.5, y = level_base, colour = fill_group, shape = country_label),
+      aes(x = ref_x, y = level_base, colour = fill_group, shape = country_label),
       size  = point_size, fill = "white", stroke = 1.3, na.rm = TRUE,
       inherit.aes = FALSE
     )} +
@@ -345,13 +348,12 @@ ggplot(
   ) +
   scale_shape_manual(values = country_shapes, guide = "none") +
   facet_wrap(~ country_label, ncol = 2) +
-  scale_x_continuous(labels = scales::percent_format(accuracy = 1),
-                     breaks = c(0.25, 0.5, 0.75)) +
-  coord_cartesian(xlim = c(0.25, 0.75)) +
-  labs(x = "Probability of choosing a profile with this level over the reference level", y = NULL) +
+  x_layers +
+  labs(x = x_lab, y = NULL) +
   theme_classic(base_size = base_size) +
   theme(
     axis.text.y          = element_markdown(lineheight = 1.2),
+    axis.title.x         = element_markdown(lineheight = 1.4, halign = 0.5),
     legend.text          = element_markdown(),   # CO<sub>2</sub> in legend labels
     panel.grid.major.x   = element_line(color = "grey92", linewidth = 0.4),
     strip.text           = element_text(face = "bold", size = base_size),
@@ -362,5 +364,34 @@ ggplot(
     legend.box           = "vertical",
     legend.box.just      = "center"
   )
+}
 
+# ---- main figure: probability scale ----
+make_attr_plot(
+  plot_data_prob, ref_x = 0.5,
+  x_layers = list(
+    scale_x_continuous(labels = scales::percent_format(accuracy = 1),
+                       breaks = c(0.25, 0.5, 0.75)),
+    coord_cartesian(xlim = c(0.25, 0.75))
+  ),
+  x_lab = "Probability of choosing a profile with this level over the reference level"
+)
 save_fig("output/plots/predictions_attributes.png", width = fig_width_w, height = 10)
+
+# ---- SI figure: utility scale, with the parameters behind each value ----
+# c = country; z_c = the country's mean value profile (relative to the pooled
+# mean); interaction / framing terms only on the proximity x CO2-origin and
+# source / purpose rows.
+make_attr_plot(
+  plot_data, ref_x = 0,
+  x_layers = list(scale_x_continuous(breaks = seq(-1, 1, by = 0.5)),
+                  coord_cartesian(xlim = c(-1, 1))),
+  x_lab = paste0(
+    "Preferences per country (\u03b2 + \u03b3<sub>c</sub> + \u03b8<sub>c</sub> z<sub>c</sub>)<br>",
+    "<span style='font-size:", round(base_size * 0.85), "pt'>",
+    "plus proximity \u00d7 CO<sub>2</sub> origin terms (\u03b2<sub>\u00d7</sub> + \u03b3<sub>\u00d7,c</sub>) ",
+    "and framing (\u03b4<sub>c</sub>) where shown",
+    "</span>"
+  )
+)
+save_fig("output/plots/supp_figs/country_total.png", width = fig_width_w, height = 10, svg = FALSE)
