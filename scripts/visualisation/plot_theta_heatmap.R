@@ -101,7 +101,7 @@ dim_labels <- c(
 theta_summary <- theta |>
   filter(model == "hybrid") |>
   filter(level %in% names(level_display)) |>
-  group_by(dim, level) |>
+  group_by(dim, country, level) |>   # theta is country-specific
   summarise(
     mean  = mean(value),
     lower = quantile(value, (1 - ci_width) / 2),
@@ -112,20 +112,23 @@ theta_summary <- theta |>
     credible   = lower > 0 | upper < 0,
     tile_alpha = if_else(credible, 1.0, 0.3),
     dim_label  = factor(dim_labels[dim], levels = unname(dim_labels)),
-    level_base = factor(level, levels = y_struct$levels)
+    level_base = factor(level, levels = y_struct$levels),
+    country_label = factor(str_to_title(country), levels = c("China", "Switzerland"))
   )
 
 # add baseline rows at 0 when using reference_level coding
 if (coding == "reference_level") {
   baseline_rows <- crossing(
     tibble(level = baseline_level_names[baseline_level_names %in% names(level_display)]),
-    tibble(dim = dim_order)
+    tibble(dim = dim_order),
+    tibble(country = c("china", "switzerland"))
   ) |>
     mutate(
       mean       = 0, lower = 0, upper = 0,
       credible   = FALSE, tile_alpha = 0.3,
       dim_label  = factor(dim_labels[dim], levels = unname(dim_labels)),
-      level_base = factor(level, levels = y_struct$levels)
+      level_base = factor(level, levels = y_struct$levels),
+      country_label = factor(str_to_title(country), levels = c("China", "Switzerland"))
     )
   theta_summary <- bind_rows(theta_summary, baseline_rows)
 }
@@ -161,17 +164,20 @@ ggplot(theta_summary, aes(x = dim_label, y = level_base)) +
     limits = rev(y_struct$levels),
     drop   = FALSE
   ) +
+  facet_wrap(~ country_label, ncol = 2) +
   labs(x = NULL, y = NULL) +
   theme_classic(base_size = base_size) +
   theme(
     axis.text.y     = element_markdown(lineheight = 1.2),
     axis.text.x     = element_text(face = "bold", size = base_size - 1),
     axis.ticks.x    = element_blank(),
+    strip.text      = element_text(face = "bold", size = base_size),
+    strip.background = element_blank(),
     legend.position = "right",
     plot.margin     = margin(10, 20, 10, 10)
   )
 
 ggsave(
   "output/plots/supp_figs/theta_heatmap.png",
-  width = fig_width, height = 10, dpi = dpi_val, bg = "white"
+  width = fig_width * 1.6, height = 10, dpi = dpi_val, bg = "white"
 )

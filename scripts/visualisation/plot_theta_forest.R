@@ -127,7 +127,7 @@ plot_data <- theta |>
   filter(model == "hybrid", level %in% names(level_display),
          !level %in% baseline_level_names) |>
   rename(theta = value) |>
-  inner_join(country_u, by = c("level", "chain", "draw"), relationship = "many-to-many") |>
+  inner_join(country_u, by = c("country", "level", "chain", "draw")) |>   # country-specific theta
   left_join(eval_pts, by = c("dim", "country")) |>
   mutate(
     value         = 100 * (plogis(u + theta * (high - mean)) - plogis(u + theta * (low - mean))),
@@ -177,6 +177,14 @@ baseline_df <- if (coding == "reference_level") {
 # ---- plot ----
 
 dodge <- position_dodgejust(width = 0.7)
+# one x range for all three columns, fitted to the data: wide enough for
+# every interval shown (ci_width), plus a margin for the slab tails
+interval_ends <- plot_data |>
+  filter(!is.na(value)) |>
+  group_by(dim, country_label, level_base) |>
+  summarise(lo = quantile(value, (1 - ci_width) / 2),
+            hi = quantile(value, 1 - (1 - ci_width) / 2), .groups = "drop")
+x_lim <- c(min(interval_ends$lo), max(interval_ends$hi)) + c(-3, 3)
 
 ggplot(plot_data, aes(x = value, y = level_base, fill = dim, colour = dim,
                       shape = country_label, group = fct_rev(country_label))) +
@@ -213,7 +221,9 @@ ggplot(plot_data, aes(x = value, y = level_base, fill = dim, colour = dim,
     name = NULL, values = country_shapes,
     guide = guide_legend(override.aes = list(colour = "grey30", fill = "white", size = 4))
   ) +
-  scale_x_continuous(breaks = seq(-10, 20, by = 10)) +
+  # ticks symmetric around 0; same range (x_lim) in every column
+  scale_x_continuous(breaks = seq(-20, 20, by = 10)) +
+  coord_cartesian(xlim = x_lim) +
   facet_wrap(~ dim_label, ncol = 3) +
   labs(x = "Change in choice probability from the 10th to the 90th percentile of the value (pp)",
        y = NULL) +
@@ -230,5 +240,6 @@ ggplot(plot_data, aes(x = value, y = level_base, fill = dim, colour = dim,
 
 ggsave(
   "output/plots/supp_figs/theta_forest.png",
-  width = fig_width_w, height = 10, dpi = dpi_val, bg = "white"
+  # taller than the other forest plots: two countries per row need the room
+  width = fig_width_w, height = 15, dpi = dpi_val, bg = "white"
 )
