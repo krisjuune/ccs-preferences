@@ -347,7 +347,10 @@ make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
     )
   ) +
   scale_shape_manual(values = country_shapes, guide = "none") +
-  facet_wrap(~ country_label, ncol = 2) +
+  # panel tags in the strips; country_label itself stays "China" /
+  # "Switzerland" because it keys the shape scale
+  facet_wrap(~ country_label, ncol = 2,
+             labeller = as_labeller(c("China" = "(a) China", "Switzerland" = "(b) Switzerland"))) +
   x_layers +
   labs(x = x_lab, y = NULL) +
   theme_classic(base_size = base_size) +

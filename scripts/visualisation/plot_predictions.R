@@ -187,10 +187,15 @@ plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_titl
       cols     = if (!is.null(facet_cols)) vars(.data[[facet_cols]]) else NULL,
       # wrap long strip labels; markdown strips need <br> rather than \n
       # (CO<sub>2</sub> markup is shortened while wrapping so it counts as "CO2")
+      # a leading panel tag "(a) " is split off before wrapping and put back
+      # on the first line, so it never ends up on a line by itself
       labeller = as_labeller(function(x) {
-        x |>
+        tag  <- str_extract(x, "^\\([a-z]\\) ")
+        body <- if_else(is.na(tag), x, str_remove(x, "^\\([a-z]\\) "))
+        body |>
           str_replace_all(fixed("CO<sub>2</sub>"), "CO\u2082") |>
           str_wrap(18) |>
+          (\(s) paste0(coalesce(tag, ""), s))() |>
           str_replace_all(fixed("CO\u2082"), "CO<sub>2</sub>") |>
           str_replace_all(fixed("\n"), "<br>")
       }),
@@ -453,32 +458,28 @@ make_design_figure(robust_pred, robust_table,
 # reason columns are expected to look mostly null — that's the expected
 # result, not a bug.
 
-h3_data <- bind_rows(
+# column headings carry the panel tags (a)-(d), one per attribute level
+h3_cols <- c(
+  source             = "(a) Domestic CO<sub>2</sub> source",
+  costs              = "(b) Cost responsibility on polluters",
+  reason_costefficient = "(c) Cost-efficiency siting rationale",
+  reason_closesource = "(d) Close-to-source siting rationale"
+)
+
+h3_data <- bind_rows(lapply(names(h3_cols), function(key) {
   pred_data |>
-    filter(scenario %in% c("source_lreco", "source_galtan", "source_ecol")) |>
-    mutate(dim = str_remove(scenario, "^source_"), attribute = "Domestic CO<sub>2</sub> source"),
-  pred_data |>
-    filter(scenario %in% c("costs_lreco", "costs_galtan", "costs_ecol")) |>
-    mutate(dim = str_remove(scenario, "^costs_"), attribute = "Cost responsibility on polluters"),
-  pred_data |>
-    filter(scenario %in% c("reason_costefficient_lreco", "reason_costefficient_galtan", "reason_costefficient_ecol")) |>
-    mutate(dim = str_remove(scenario, "^reason_costefficient_"), attribute = "Cost-efficiency siting rationale"),
-  pred_data |>
-    filter(scenario %in% c("reason_closesource_lreco", "reason_closesource_galtan", "reason_closesource_ecol")) |>
-    mutate(dim = str_remove(scenario, "^reason_closesource_"), attribute = "Close-to-source siting rationale")
-) |>
+    filter(scenario %in% paste0(key, "_", c("lreco", "galtan", "ecol"))) |>
+    mutate(dim = str_remove(scenario, paste0("^", key, "_")), attribute = h3_cols[[key]])
+})) |>
   mutate(
     dim_label = factor(dim_display[dim], levels = unname(dim_display[c("lreco", "galtan", "ecol")])),
-    attribute = factor(attribute, levels = c(
-      "Domestic CO<sub>2</sub> source", "Cost responsibility on polluters",
-      "Cost-efficiency siting rationale", "Close-to-source siting rationale"
-    ))
+    attribute = factor(attribute, levels = unname(h3_cols))
   )
 
 plot_by_z(h3_data, "Predicted probability of choosing the given level",
           facet_rows = "dim_label", facet_cols = "attribute", legend_title = "Value level",
           x_breaks = c(0.25, 0.5, 0.75), x_limits = c(0.25, 0.75),
-          x_limits_by_col = list("Cost responsibility on polluters" = c(0.3, 0.8))) +
+          x_limits_by_col = setNames(list(c(0.3, 0.8)), h3_cols[["costs"]])) +
   theme(plot.margin = margin(10, 30, 10, 10), panel.spacing.x = unit(1.5, "lines"))
 
 save_fig("output/plots/predictions_values.png", width = fig_width_w, height = 10)
