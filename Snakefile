@@ -10,7 +10,6 @@ rule all:
     input:
         "output/plots/supp_figs/partworths.png",
         "output/plots/supp_figs/theta_forest.png",
-        "output/plots/supp_figs/theta_heatmap.png",
         "output/plots/supp_figs/value_distributions.png",
         "output/plots/supp_figs/country_total.png",
         "output/plots/supp_figs/predictions_design_robustness.png",
@@ -305,15 +304,6 @@ rule plot_theta_forest:
         "output/plots/supp_figs/theta_forest.png",
     shell:
         "Rscript scripts/visualisation/plot_theta_forest.R"
-
-
-rule plot_theta_heatmap:
-    input:
-        "output/data/posteriors_theta.csv",
-    output:
-        "output/plots/supp_figs/theta_heatmap.png",
-    shell:
-        "Rscript scripts/visualisation/plot_theta_heatmap.R"
 
 
 # Sample of the main model's latent value distributions (for Fig. 3).

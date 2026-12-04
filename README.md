@@ -90,7 +90,7 @@ snakemake --cores 4 -R plot_partworths
   posterior CSVs.
 - `output/plots/` — figures. Core results live directly under
   `output/plots/`; diagnostic/supplementary figures (factor loadings, theta
-  heatmap, general partworths, country-direct effect, interaction forest plot) are
-  under `output/plots/supp_figs/`.
+  forest, general partworths, country totals, value distributions, robustness
+  checks) are under `output/plots/supp_figs/`.
 - `output/tables/` — LaTeX/CSV tables (sample description, value
   correlations).

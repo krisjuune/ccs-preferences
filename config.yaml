@@ -90,7 +90,7 @@ plots:
     lreco:      "#4e79a7"
     galtan:     "#f28e2b"
     socio_ecol: "#59a14f"
-  # two-colour scheme: diverging gradient (e.g. theta heatmap)
+  # two-colour scheme: diverging gradient (e.g. value correlations)
   diverging_colours:
     low:     "#b07aa1"
     mid:     "white"
