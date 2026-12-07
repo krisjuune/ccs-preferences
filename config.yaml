@@ -6,10 +6,10 @@ raw_data:
 # Set to false to skip the basic choice model (no latent traits)
 run_basic_model: false
 
-# Set to true to also run the full pairwise interaction model (all
-# attribute-level interactions, no three-way with country). Off by default —
-# long runtime.
-run_full_interaction_model: false
+# Full pairwise interaction model (all attribute-level interactions, no
+# three-way with country): SI robustness check and full results table
+# results_full_interaction.tex. Long runtime.
+run_full_interaction_model: true
 
 # Set to true to also run main_choice_model_no_values (identical to
 # main_hybrid_choice_model but without value moderation / the SEM

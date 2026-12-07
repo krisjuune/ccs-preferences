@@ -199,24 +199,23 @@ with pm.Model(coords=coords) as model:
         + theta_ecol   * (socio_ecol_latent  - socio_ecol_latent.mean())[individual_idx][:, None]
     )
 
-    # -- utilities --
-    utility_left = pm.Deterministic("utility_left", (
+    # -- utilities (not stored: per-task deterministics make the trace
+    #    ~1.7 GB; cheap to recompute from the posterior) --
+    utility_left = (
         pm.math.sum(attribute_levels_left  * beta_mod, axis=1)
         + pm.math.sum(interaction_levels_left  * beta_interact, axis=1)
         + alpha[individual_idx]
-    ), dims="task")
-
-    utility_right = pm.Deterministic("utility_right", (
+    )
+    utility_right = (
         pm.math.sum(attribute_levels_right * beta_mod, axis=1)
         + pm.math.sum(interaction_levels_right * beta_interact, axis=1)
-    ), dims="task")
-
-    prob_left = pm.Deterministic(
-        "probability_choice_left",
-        pm.math.exp(utility_left) / (pm.math.exp(utility_left) + pm.math.exp(utility_right)),
+    )
+    pm.Bernoulli(
+        "choice_distribution",
+        logit_p=utility_left - utility_right,
+        observed=df_left["chosen"].values,
         dims="task",
     )
-    pm.Bernoulli("choice_distribution", p=prob_left, observed=df_left["chosen"].values)
 
 # arviz 1.1 bug: az.summary with several variables that share a dimension
 # mislabels rows (e.g. gamma[china, ...] gets other rows' values), so
