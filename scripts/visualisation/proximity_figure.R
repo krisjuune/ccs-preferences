@@ -118,7 +118,7 @@ make_proximity_figure <- function(pred_data, out_path, svg = save_svg) {
     plot_layout(ncol = 2, guides = "collect", axis_titles = "collect") &
     theme(legend.position = "bottom") & legend_rows_theme
 
-  # same width as the design figure (fig_width_w * 1.15), so both scale
+  # same width as the other main figures (fig_width_w), so all scale
   # identically when set to text width and markers / text render at the same size
-  save_fig(out_path, width = fig_width_w * 1.15, height = 5.5, svg = svg, plot = p)
+  save_fig(out_path, width = fig_width_w, height = 5.5, svg = svg, plot = p)
 }

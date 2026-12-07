@@ -266,7 +266,7 @@ design_cols <- unname(unlist(plt$attr_labels)[c("attr_engagement", "attr_costs",
 # (one row per design; cells may contain "\n" for country-specific levels).
 x_window <- c(0.15, 0.85)   # design figures: zoomed probability axis
 
-make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
+make_design_figure <- function(pred, design_table, out_path, table_width = 1.8,
                                svg = save_svg) {
 
   h1_data <- pred |>
@@ -296,8 +296,8 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
     s <- filter(h1_summary, comparison_label == comp) |>
       mutate(
         # country label left of the interval, unless it would run past the
-        # left edge of the window (~0.9 pp per character at this size)
-        on_right = .lower - 0.015 - 0.009 * nchar(as.character(country_label)) < x_window[1],
+        # left edge of the window (~1.2 pp per character at this size)
+        on_right = .lower - 0.015 - 0.012 * nchar(as.character(country_label)) < x_window[1],
         label_x  = if_else(on_right, .upper + 0.015, .lower - 0.015),
         label_hj = if_else(on_right, 0, 1)
       )
@@ -377,7 +377,7 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
       plot.title      = element_text(face = "bold", size = base_size, hjust = 0.5,
                                      margin = margin(b = 8)),
       axis.text.x.top = element_text(face = "bold", size = base_size * 0.8,
-                                     margin = margin(b = 6), vjust = 0),
+                                     margin = margin(b = 6), vjust = 0.5),   # one-line headers centred on two-line ones
       plot.margin     = margin(5, 5, 5, 20)
     )
 
@@ -389,7 +389,7 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
     legend_rows_theme &
     theme(legend.direction = "horizontal", legend.title.position = "left")
 
-  save_fig(out_path, width = fig_width_w * (1 + 0.15 * table_width / 1.6),
+  save_fig(out_path, width = fig_width_w * (1 + 0.15 * (table_width - 1.8) / 1.8),
            height = 6, svg = svg, plot = p)
 }
 
@@ -453,7 +453,7 @@ robust_pred <- read_csv("output/predictions/design_robustness_scenarios.csv",
 
 make_design_figure(robust_pred, robust_table,
                    "output/plots/supp_figs/predictions_design_robustness.png",
-                   table_width = 2.1, svg = FALSE)   # SI figure: png only
+                   table_width = 2.4, svg = FALSE)   # SI figure: png only
 
 # ==== H3: domain-matching — CO2 origin, cost responsibility & siting ====
 # rationale (both non-baseline levels) x all three value dimensions,
