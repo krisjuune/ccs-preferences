@@ -202,7 +202,7 @@ plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_titl
         body <- if_else(is.na(tag), x, str_remove(x, "^\\([a-z]\\) "))
         body |>
           str_replace_all(fixed("CO<sub>2</sub>"), "CO\u2082") |>
-          str_wrap(18) |>
+          str_wrap(20) |>
           (\(s) paste0(coalesce(tag, ""), s))() |>
           str_replace_all(fixed("CO\u2082"), "CO<sub>2</sub>") |>
           str_replace_all(fixed("\n"), "<br>")
@@ -340,7 +340,8 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.8,
         breaks = if (show_rows) bundle_y[bundle_order] else NULL,
         labels = if (show_rows) row_labels else NULL
       ) +
-      labs(title = paste0("(", tag, ") ", str_remove(comp, "^Local siting ")),
+      # title names both options compared, e.g. "Local siting vs siting abroad"
+      labs(title = wrap_title(paste0("(", tag, ") ", comp), 30),
            x = "Predicted probability of choosing local siting", y = NULL) +
       theme_classic(base_size = base_size) +
       prob_grid_theme +
@@ -476,10 +477,11 @@ make_design_figure(robust_pred, robust_table,
 
 # column headings carry the panel tags (a)-(d), one per attribute level
 h3_cols <- c(
-  source             = "(a) Domestic CO<sub>2</sub> source",
-  costs              = "(b) Cost responsibility on polluters",
-  reason_costefficient = "(c) Cost-efficiency siting rationale",
-  reason_closesource = "(d) Close-to-source siting rationale"
+  # level predicted vs its reference level
+  source             = "(a) Domestic vs foreign CO<sub>2</sub> source",
+  costs              = "(b) Cost responsibility on polluters vs taxpayers",
+  reason_costefficient = "(c) Cost-efficient vs sparsely populated siting rationale",
+  reason_closesource = "(d) Close-to-source vs sparsely populated siting rationale"
 )
 
 h3_data <- bind_rows(lapply(names(h3_cols), function(key) {

@@ -33,6 +33,14 @@ country_shape_scale <- function(order = 2) {
                                           override.aes = list(size = 5)))   # as the value-level keys
 }
 
+# wrap a panel title at `width` characters, keeping a leading "(a) " tag on
+# the first line (it is not counted towards the width)
+wrap_title <- function(x, width) {
+  tag  <- stringr::str_extract(x, "^\\([a-z]\\) ")
+  body <- ifelse(is.na(tag), x, stringr::str_remove(x, "^\\([a-z]\\) "))
+  paste0(ifelse(is.na(tag), "", tag), stringr::str_wrap(body, width))
+}
+
 # value-level (low / high) legend keys: filled circle with a same-colour
 # outline of the country markers' stroke, so both legends' dots match in size
 # Keys use solid colours (grey30, and grey30 blended with white at the low

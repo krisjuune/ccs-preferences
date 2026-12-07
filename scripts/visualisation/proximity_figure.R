@@ -113,8 +113,10 @@ make_proximity_figure <- function(pred_data, out_path, svg = save_svg) {
       )
   }
 
-  p <- h2_panel("abroad", "(a) vs siting abroad", show_rows = TRUE) +
-    h2_panel("region", "(b) vs siting in another domestic region") +
+  # titles name both options compared (as in the design figure)
+  p <- h2_panel("abroad", wrap_title("(a) Local siting vs siting abroad", 30),
+                show_rows = TRUE) +
+    h2_panel("region", wrap_title("(b) Local siting vs siting in another domestic region", 30)) +
     plot_layout(ncol = 2, guides = "collect", axis_titles = "collect") &
     theme(legend.position = "bottom") & legend_rows_theme
 
