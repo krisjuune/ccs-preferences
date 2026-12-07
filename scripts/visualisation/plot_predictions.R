@@ -18,6 +18,8 @@ fig_width    <- plt$fig_width
 fig_width_w  <- plt$fig_width_wide
 dpi_val      <- plt$dpi
 
+source("scripts/visualisation/figure_helpers.R")   # probability axis, country legend
+
 # save the current plot as .png and, if plots$save_svg is on, also as .svg
 save_svg <- isTRUE(plt$save_svg)
 save_fig <- function(png_path, width, height, svg = save_svg, plot = ggplot2::last_plot()) {
@@ -89,11 +91,11 @@ comparison_label_from_scenario <- function(scenario) {
 # facet strip / caption explain hue). A separate dummy layer with a fixed
 # neutral grey provides the Low/High legend, which is about opacity only.
 
-z_labels <- c("Low (10th percentile)", "High (90th percentile)")
+z_labels <- c("High (90th percentile)", "Low (10th percentile)")   # legend order
 
 plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_title = NULL,
                        facet_rows = NULL, facet_cols = NULL,
-                       x_breaks = c(0, 0.25, 0.5, 0.75, 1), x_limits = c(0, 1),
+                       x_breaks = prob_breaks, x_limits = c(0, 1),
                        x_limits_by_col = NULL) {
   # x_limits applies to every panel; x_limits_by_col (named list: facet_cols
   # level -> c(lo, hi)) overrides it per column. Draws outside the window
@@ -126,7 +128,8 @@ plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_titl
       point_size     = point_size,
       .width         = ci_width,
       point_interval = median_hdi,
-      slab_colour    = NA
+      slab_colour    = NA,
+      show.legend    = FALSE
     ) +
     stat_halfeye(
       data           = \(d) filter(d, z_level == "high"),
@@ -140,12 +143,14 @@ plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_titl
       point_size     = point_size,
       .width         = ci_width,
       point_interval = median_hdi,
-      slab_colour    = NA
+      slab_colour    = NA,
+      show.legend    = FALSE
     ) +
     geom_vline(xintercept = 0.5, linetype = "dashed", colour = "grey40", linewidth = 0.5) +
     scale_fill_identity(guide = "none") +
     scale_colour_identity(guide = "none") +
-    scale_shape_manual(values = country_shapes, guide = "none") +
+    country_key_layer(country_order[1]) +
+    country_shape_scale(order = 2) +
     geom_point(
       data        = legend_data,
       mapping     = aes(x = x, y = y, alpha = z_label),
@@ -156,15 +161,16 @@ plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_titl
     ) +
     scale_alpha_manual(
       name   = legend_title,
-      values = setNames(c(slab_alpha_f, 1), z_labels),
-      guide  = guide_legend(override.aes = list(size = 5))
+      values = setNames(c(1, slab_alpha_f), z_labels),
+      guide  = guide_legend(override.aes = value_key_aes(slab_alpha_f), order = 1)
     ) +
     scale_y_discrete(limits = country_order) +
     labs(x = x_lab, y = NULL) +
     theme_classic(base_size = base_size) +
+    prob_grid_theme +
+    legend_rows_theme +
     theme(
-      panel.grid.major.x   = element_line(colour = "grey92", linewidth = 0.4),
-      strip.text           = ggtext::element_markdown(face = "bold", size = base_size,
+      strip.text          = ggtext::element_markdown(face = "bold", size = base_size,
                                                       halign = 0.5, lineheight = 1.1),
       strip.background     = element_blank(),
       legend.position      = "bottom",
@@ -176,6 +182,8 @@ plot_by_z <- function(data, x_lab, facet_var = NULL, facet_ncol = 1, legend_titl
     scale_x_continuous(
       limits = limits,
       breaks = x_breaks,
+      minor_breaks = prob_minor_breaks,
+      guide  = prob_axis_guide,
       labels = scales::percent_format(accuracy = 1),
       oob    = scales::oob_keep    # keep draws outside the window
     )
@@ -306,7 +314,7 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
         aes(x = prob, xmin = .lower, xmax = .upper, y = y,
             colour = bundle, shape = country_label),
         point_size = point_size, point_fill = "white", stroke = 1.3,
-        linewidth = 6, inherit.aes = FALSE
+        linewidth = 6, inherit.aes = FALSE, show.legend = FALSE
       ) +
       # white background so the label stays legible over the 50% line
       geom_label(
@@ -317,10 +325,13 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
       ) +
       scale_fill_manual(values = bundle_colours, guide = "none") +
       scale_colour_manual(values = bundle_colours, guide = "none") +
-      scale_shape_manual(values = country_shapes, guide = "none") +
+      country_key_layer(1) +
+      country_shape_scale() +
       scale_x_continuous(
-        breaks = c(0.25, 0.5, 0.75),
-        labels = scales::percent_format(accuracy = 1)
+        breaks       = prob_breaks,
+        minor_breaks = prob_minor_breaks,
+        guide        = prob_axis_guide,
+        labels       = scales::percent_format(accuracy = 1)
       ) +
       # zoom without dropping draws from the densities
       coord_cartesian(xlim = x_window, expand = FALSE) +
@@ -332,8 +343,8 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
       labs(title = paste0("(", tag, ") ", str_remove(comp, "^Local siting ")),
            x = "Predicted probability of choosing local siting", y = NULL) +
       theme_classic(base_size = base_size) +
+      prob_grid_theme +
       theme(
-        panel.grid.major.x = element_line(colour = "grey92", linewidth = 0.4),
         axis.line.y        = element_blank(),
         axis.ticks.y       = element_blank(),
         axis.text.y        = ggtext::element_markdown(size = base_size * 0.9, hjust = 1,
@@ -370,11 +381,16 @@ make_design_figure <- function(pred, design_table, out_path, table_width = 1.6,
       plot.margin     = margin(5, 5, 5, 20)
     )
 
-  p_abroad + p_region + p_table +
-    plot_layout(widths = c(1, 1, table_width), axis_titles = "collect")
+  # legend in a guide area under panels (a) and (b) only, centred there
+  p <- p_abroad + p_region + p_table + guide_area() +
+    plot_layout(design = "ABC\nDD#", widths = c(1, 1, table_width),
+                heights = c(1, 0.1), axis_titles = "collect",
+                guides = "collect") &
+    legend_rows_theme &
+    theme(legend.direction = "horizontal", legend.title.position = "left")
 
   save_fig(out_path, width = fig_width_w * (1 + 0.15 * table_width / 1.6),
-           height = 5.5, svg = svg)
+           height = 6, svg = svg, plot = p)
 }
 
 # ---- main figure: designs from the pooled part-worths ----
@@ -478,7 +494,7 @@ h3_data <- bind_rows(lapply(names(h3_cols), function(key) {
 
 plot_by_z(h3_data, "Predicted probability of choosing the given level",
           facet_rows = "dim_label", facet_cols = "attribute", legend_title = "Value level",
-          x_breaks = c(0.25, 0.5, 0.75), x_limits = c(0.25, 0.75),
+          x_limits = c(0.25, 0.75),
           x_limits_by_col = setNames(list(c(0.3, 0.8)), h3_cols[["costs"]])) +
   theme(plot.margin = margin(10, 30, 10, 10), panel.spacing.x = unit(1.5, "lines"))
 

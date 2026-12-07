@@ -27,6 +27,8 @@ save_fig <- function(png_path, width, height, svg = save_svg, plot = ggplot2::la
 }
 sp_light     <- plt$sp_source_light
 
+source("scripts/visualisation/figure_helpers.R")   # probability axis, country legend
+
 baseline_level_names <- c(
   "attr_engagement_inform",
   "attr_vicinity_abroad",
@@ -263,7 +265,8 @@ make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
     slab_colour    = NA,
     point_fill     = "white",
     stroke         = 1.3,
-    na.rm          = TRUE
+    na.rm          = TRUE,
+    show.legend    = c(shape = FALSE, size = FALSE, linewidth = FALSE)
   ) +
   # faded half-scale layer: foreign proximity + purpose-framing sp
   # Half scale (0.45) so two overlapping distributions match the visual weight of one full-scale row
@@ -279,7 +282,8 @@ make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
     slab_colour    = NA,
     point_fill     = "white",
     stroke         = 1.3,
-    na.rm          = TRUE
+    na.rm          = TRUE,
+    show.legend    = c(shape = FALSE, size = FALSE, linewidth = FALSE)
   ) +
   # opaque half-scale layer: domestic proximity + source-framing sp
   stat_halfeye(
@@ -294,7 +298,8 @@ make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
     slab_colour    = NA,
     point_fill     = "white",
     stroke         = 1.3,
-    na.rm          = TRUE
+    na.rm          = TRUE,
+    show.legend    = c(shape = FALSE, size = FALSE, linewidth = FALSE)
   ) +
   geom_vline(xintercept = ref_x, linetype = "dashed", color = "grey40", linewidth = 0.5) +
   {if (!is.null(baseline_df))
@@ -302,8 +307,9 @@ make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
       data  = baseline_df,
       aes(x = ref_x, y = level_base, colour = fill_group, shape = country_label),
       size  = point_size, fill = "white", stroke = 1.3, na.rm = TRUE,
-      inherit.aes = FALSE
+      inherit.aes = FALSE, show.legend = c(shape = FALSE)
     )} +
+  country_key_layer(y_struct$levels[1]) +
   scale_y_discrete(
     labels = y_struct$labels,
     limits = rev(y_struct$levels),
@@ -346,7 +352,7 @@ make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
       order = 2
     )
   ) +
-  scale_shape_manual(values = country_shapes, guide = "none") +
+  country_shape_scale(order = 3) +   # third legend row
   # panel tags in the strips; country_label itself stays "China" /
   # "Switzerland" because it keys the shape scale
   facet_wrap(~ country_label, ncol = 2,
@@ -365,21 +371,24 @@ make_attr_plot <- function(pd, ref_x, x_layers, x_lab) {
     legend.position      = "bottom",
     legend.justification = "center",
     legend.box           = "vertical",
-    legend.box.just      = "center"
+    legend.box.just      = "center",
+    legend.spacing.y     = unit(2, "pt")
   )
 }
 
 # ---- main figure: probability scale ----
-make_attr_plot(
+p_prob <- make_attr_plot(
   plot_data_prob, ref_x = 0.5,
   x_layers = list(
     scale_x_continuous(labels = scales::percent_format(accuracy = 1),
-                       breaks = c(0.25, 0.5, 0.75)),
+                       breaks = prob_breaks, minor_breaks = prob_minor_breaks,
+                       guide = prob_axis_guide),
     coord_cartesian(xlim = c(0.25, 0.75))
   ),
   x_lab = "Probability of choosing a profile with this level over the reference level"
-)
-save_fig("output/plots/predictions_attributes.png", width = fig_width_w, height = 10)
+) + prob_grid_theme
+save_fig("output/plots/predictions_attributes.png", width = fig_width_w, height = 10.5,
+         plot = p_prob)
 
 # ---- SI figure: utility scale, with the parameters behind each value ----
 # c = country; z_c = the country's mean value profile (relative to the pooled

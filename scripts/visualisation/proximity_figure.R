@@ -49,7 +49,7 @@ make_proximity_figure <- function(pred_data, out_path, svg = save_svg) {
       label_hj = if_else(on_right, 0, 1)
     )
 
-  h2_z_labels <- c(low = "Low (10th percentile)", high = "High (90th percentile)")
+  h2_z_labels <- c(high = "High (90th percentile)", low = "Low (10th percentile)")   # legend order
 
   h2_panel <- function(comp, title, show_rows = FALSE) {
     d  <- filter(h2_data, comparison == comp)
@@ -71,7 +71,7 @@ make_proximity_figure <- function(pred_data, out_path, svg = save_svg) {
         data = s,
         aes(x = prob, xmin = .lower, xmax = .upper, y = y, shape = country_label),
         colour = h2_colour, point_size = point_size, point_fill = "white", stroke = 1.3,
-        linewidth = 6, inherit.aes = FALSE
+        linewidth = 6, inherit.aes = FALSE, show.legend = FALSE
       ) +
       geom_label(
         data = lb, aes(x = label_x, y = y, label = country_label, hjust = label_hj),
@@ -86,11 +86,13 @@ make_proximity_figure <- function(pred_data, out_path, svg = save_svg) {
       ) +
       scale_alpha_manual(
         name = "Socio-ecological values",
-        values = setNames(c(slab_alpha_f, 1), unname(h2_z_labels)),
-        guide = guide_legend(override.aes = list(size = 5))
+        values = setNames(c(1, slab_alpha_f), unname(h2_z_labels)),
+        guide = guide_legend(override.aes = value_key_aes(slab_alpha_f), order = 1)
       ) +
-      scale_shape_manual(values = country_shapes, guide = "none") +
-      scale_x_continuous(breaks = c(0.25, 0.5, 0.75),
+      country_key_layer(1) +
+      country_shape_scale() +
+      scale_x_continuous(breaks = prob_breaks, minor_breaks = prob_minor_breaks,
+                         guide = prob_axis_guide,
                          labels = scales::percent_format(accuracy = 1)) +
       scale_y_continuous(
         breaks = if (show_rows) c(1, 2) else NULL,
@@ -100,9 +102,9 @@ make_proximity_figure <- function(pred_data, out_path, svg = save_svg) {
       coord_cartesian(xlim = h2_window + c(-0.02, 0.02), ylim = h2_ylim, expand = FALSE) +
       labs(title = title, x = "Predicted probability of choosing local siting", y = NULL) +
       theme_classic(base_size = base_size) +
+      prob_grid_theme +
       theme(
-        panel.grid.major.x = element_line(colour = "grey92", linewidth = 0.4),
-        axis.line.y        = element_blank(),
+        axis.line.y       = element_blank(),
         axis.ticks.y       = element_blank(),
         axis.text.y        = ggtext::element_markdown(size = base_size * 0.9, hjust = 1,
                                                       margin = margin(r = 8)),
@@ -114,9 +116,9 @@ make_proximity_figure <- function(pred_data, out_path, svg = save_svg) {
   p <- h2_panel("abroad", "(a) vs siting abroad", show_rows = TRUE) +
     h2_panel("region", "(b) vs siting in another domestic region") +
     plot_layout(ncol = 2, guides = "collect", axis_titles = "collect") &
-    theme(legend.position = "bottom")
+    theme(legend.position = "bottom") & legend_rows_theme
 
   # same width as the design figure (fig_width_w * 1.15), so both scale
   # identically when set to text width and markers / text render at the same size
-  save_fig(out_path, width = fig_width_w * 1.15, height = 5, svg = svg, plot = p)
+  save_fig(out_path, width = fig_width_w * 1.15, height = 5.5, svg = svg, plot = p)
 }

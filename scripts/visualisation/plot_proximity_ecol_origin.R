@@ -39,5 +39,6 @@ pred_data <- read_csv("output/predictions/ecol_origin/prediction_scenarios.csv",
   mutate(country_label = factor(recode(country, china = "China", switzerland = "Switzerland"),
                                 levels = c("China", "Switzerland")))
 
+source("scripts/visualisation/figure_helpers.R")
 source("scripts/visualisation/proximity_figure.R")
 make_proximity_figure(pred_data, "output/plots/supp_figs/predictions_proximity_ecol_robustness.png")
