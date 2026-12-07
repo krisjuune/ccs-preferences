@@ -31,8 +31,8 @@ read_corr <- function(path, country_label) {
 }
 
 corr_data <- bind_rows(
-  read_corr("output/tables/value_correlations_ch.csv", "Switzerland"),
-  read_corr("output/tables/value_correlations_cn.csv", "China")
+  read_corr("output/data/value_correlations_ch.csv", "Switzerland"),
+  read_corr("output/data/value_correlations_cn.csv", "China")
 ) |>
   mutate(country = factor(country, levels = c("China", "Switzerland")))
 

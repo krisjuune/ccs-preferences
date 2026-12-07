@@ -26,14 +26,12 @@ rule all:
             "output/plots/predictions_values.png",
         ),
         "output/tables/sample_description.tex",
-        "output/tables/model_diagnostics.tex",
+        "output/tables/results_main.tex",
         "output/tables/country_gap_decomposition.tex",
-        "output/tables/value_correlations_ch.csv",
-        "output/tables/value_correlations_cn.csv",
         "output/plots/supp_figs/value_correlations.png",
         "output/tables/measurement_invariance.tex",
         (
-            "output/data/inference_full_interaction_choice.nc"
+            "output/tables/results_full_interaction.tex"
             if config.get("run_full_interaction_model", False) else []
         ),
         (
@@ -42,8 +40,8 @@ rule all:
         ),
         (
             [
-                "output/tables/compare_country_specific.txt",
                 "output/tables/country_specific_effects.tex",
+                "output/tables/results_pooled.tex",
             ]
             if config.get("country_specific_model", {}).get("run", False) else []
         ),
@@ -131,17 +129,6 @@ if config.get("country_specific_model", {}).get("run", False):
             variant="pooled|country",
         script:
             "scripts/analysis/country_specific_choice_model.py"
-
-    rule compare_country_specific:
-        input:
-            pooled="output/data/inference_country_specific_pooled.nc",
-            # the main model is the country-specific model
-            country="output/data/inference_main_hybrid_choice.nc",
-        output:
-            txt="output/tables/compare_country_specific.txt",
-            csv="output/tables/compare_country_specific_theta.csv",
-        script:
-            "scripts/tables/compare_country_specific.py"
 
     # SI table: pooled vs country-specific delta and theta
     rule country_specific_table:
@@ -336,13 +323,23 @@ rule plot_loadings:
         "Rscript scripts/visualisation/plot_factor_loadings.R"
 
 
-rule model_diagnostics:
+# SI: full results (all population-level parameters, HDI, ESS, R-hat), one
+# longtable per model: main, pooled-delta/theta variant, full interaction
+RESULTS_MODELS = {
+    "main":             "output/data/inference_main_hybrid_choice.nc",
+    "pooled":           "output/data/inference_country_specific_pooled.nc",
+    "full_interaction": "output/data/inference_full_interaction_choice.nc",
+}
+
+rule results_table:
     input:
-        "output/data/inference_main_hybrid_choice.nc",
+        lambda wc: RESULTS_MODELS[wc.model],
     output:
-        "output/tables/model_diagnostics.tex",
+        "output/tables/results_{model}.tex",
+    wildcard_constraints:
+        model="|".join(RESULTS_MODELS),
     script:
-        "scripts/tables/model_diagnostics.py"
+        "scripts/tables/results_table.py"
 
 
 # H4: how much of the Switzerland-China gap in proximity preference is
@@ -364,8 +361,7 @@ rule measurement_invariance:
     input:
         "data/hcm_input.csv",
     output:
-        txt="output/tables/measurement_invariance.txt",
-        tex="output/tables/measurement_invariance.tex",
+        "output/tables/measurement_invariance.tex",
     shell:
         "Rscript scripts/analysis/measurement_invariance.R"
 
@@ -386,16 +382,16 @@ rule value_correlations:
         cn="data/data_translated_cn.csv",
         values="data/data_values_ch_cn.csv",
     output:
-        ch="output/tables/value_correlations_ch.csv",
-        cn="output/tables/value_correlations_cn.csv",
+        ch="output/data/value_correlations_ch.csv",
+        cn="output/data/value_correlations_cn.csv",
     script:
         "scripts/analysis/value_correlations.py"
 
 
 rule plot_value_correlations:
     input:
-        ch="output/tables/value_correlations_ch.csv",
-        cn="output/tables/value_correlations_cn.csv",
+        ch="output/data/value_correlations_ch.csv",
+        cn="output/data/value_correlations_cn.csv",
     output:
         "output/plots/supp_figs/value_correlations.png",
     shell:

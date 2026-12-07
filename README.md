@@ -57,22 +57,26 @@ snakemake --cores 4 -R plot_partworths
      hierarchical left-choice positional bias (`alpha`). Always runs.
    - `full_interaction_choice_model.py` — all pairwise attribute-level
      interactions, no three-way term, also with the `alpha` left-choice
-     bias term. Optional, off by default (`run_full_interaction_model: false`).
+     bias term. Robustness check for the SI (`run_full_interaction_model`).
 3. **Postprocessing** (`scripts/postprocessing/`) — extract posterior
    samples into tidy CSVs for plotting (partworths, country-specific
    utilities, value moderation effects, factor loadings, interaction
    effects).
 4. **Visualisation** (`scripts/visualisation/`) — R/ggplot2 scripts, one per
    figure, reading the postprocessed CSVs.
-5. **Tables** (`scripts/tables/`) and **value correlations**
-   (`scripts/analysis/value_correlations.py`) — descriptive sample
-   statistics and value/demographic correlation matrices.
+5. **Tables** (`scripts/tables/`) — LaTeX tables for the SI: sample
+   description, measurement invariance, country-specific vs pooled effects,
+   design robustness, the H4 gap decomposition and full results (all
+   population-level parameters with HDI, ESS and R-hat) for the main,
+   pooled and full-interaction models (`results_table.py`).
+   Value/demographic correlations: `scripts/analysis/value_correlations.py`.
 
 ## Configuration (`config.yaml`)
 
 - `raw_data` — paths to the raw CH/CN survey export files.
-- `run_basic_model` / `run_full_interaction_model`
-  — toggle optional model variants on/off (both default `false`).
+- `run_basic_model` / `run_full_interaction_model` / `run_no_values_model`
+  / `run_ecol_origin_model` / `country_specific_model.run` — toggle optional
+  model variants on/off.
   `main_hybrid_choice_model` is not behind a flag — it always runs.
 - `coding` — `"sum_to_zero"` or `"reference_level"`, controls how attribute
   levels are dummy-coded for `basic_choice_model.py` (see it for the
@@ -92,5 +96,5 @@ snakemake --cores 4 -R plot_partworths
   `output/plots/`; diagnostic/supplementary figures (factor loadings, theta
   forest, general partworths, country totals, value distributions, robustness
   checks) are under `output/plots/supp_figs/`.
-- `output/tables/` — LaTeX/CSV tables (sample description, value
-  correlations).
+- `output/tables/` — LaTeX tables only (`.tex`, captions below the
+  tables; longtables need `\usepackage{longtable}`).

@@ -14,8 +14,8 @@ try:
     out_ch = snakemake.output.ch
     out_cn = snakemake.output.cn
 except NameError:
-    out_ch = "output/tables/value_correlations_ch.csv"
-    out_cn = "output/tables/value_correlations_cn.csv"
+    out_ch = "output/data/value_correlations_ch.csv"
+    out_cn = "output/data/value_correlations_cn.csv"
 
 # ---- recoding maps ----
 
