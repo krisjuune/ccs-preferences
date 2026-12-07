@@ -201,13 +201,6 @@ L = [
     "\\begin{table}[ht]",
     "\\centering",
     "\\small",
-    "\\caption{Design-levels robustness check. Effect of the favourable and unfavourable "
-    "designs (most and least preferred level of each attribute) on the probability of choosing local siting (percentage points), with "
-    "designs built from the pooled part-worths (as in the main text) or from each "
-    "country's own most and least preferred levels. Effects are relative to the "
-    "baseline design (all reference levels); probabilities at each country's mean "
-    "value profile. Median and " + f"{hdi_prob:.0%}".replace("%", "\\%") + " HDI.}",
-    "\\label{tab:design_robustness}",
     "\\begin{tabular}{llccc}",
     "\\toprule",
     "Comparison & Effect & China & Switzerland & Switzerland $-$ China \\\\",
@@ -225,7 +218,15 @@ for source in ("pooled", "country"):
         ]) + " \\\\")
     if source == "pooled":
         L.append("\\addlinespace[4pt]")
-L += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
+L += ["\\bottomrule", "\\end{tabular}",
+    "\\caption{Design-levels robustness check. Effect of the favourable and unfavourable "
+    "designs (most and least preferred level of each attribute) on the probability of choosing local siting (percentage points), with "
+    "designs built from the pooled part-worths (as in the main text) or from each "
+    "country's own most and least preferred levels. Effects are relative to the "
+    "baseline design (all reference levels); probabilities at each country's mean "
+    "value profile. Median and " + f"{hdi_prob:.0%}".replace("%", "\\%") + " HDI.}",
+    "\\label{tab:design_robustness}",
+    "\\end{table}"]
 with open(out_tex, "w") as fh:
     fh.write("\n".join(L) + "\n")
 

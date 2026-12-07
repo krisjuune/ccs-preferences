@@ -26,7 +26,7 @@ try:
     _prob       = snakemake.config["plots"]["ci_width"]
 except NameError:
     _in_pooled  = "output/data/inference_country_specific_pooled.nc"
-    _in_country = "output/data/inference_country_specific_country.nc"
+    _in_country = "output/data/inference_main_hybrid_choice.nc"  # main model = country-specific model
     _out_path   = "output/tables/country_specific_effects.tex"
     _prob       = 0.89
 
@@ -40,16 +40,16 @@ LEVEL_DISPLAY = {
     "attr_vicinity_your municipality":           "Proximity: Your municipality",
     "attr_industry_metal and cement production": "Industry: Metal \\& cement",
     "attr_industry_gas with CCS":                "Industry: Gas with CCS",
-    "attr_costs_polluting industry":             "Costs: Polluting industry",
-    "attr_reason_close to source":               "Location reason: Close to source",
-    "attr_reason_cost-efficient":                "Location reason: Cost-efficient",
-    "attr_source_purpose_foreign":               "Source/purpose: Foreign",
+    "attr_costs_polluting industry":             "Cost responsibility: Polluting industry",
+    "attr_reason_close to source":               "Siting rationale: Close to source",
+    "attr_reason_cost-efficient":                "Siting rationale: Cost-efficient",
+    "attr_source_purpose_foreign":               "Source / Purpose: Foreign",
 }
 LEVEL_ORDER = list(LEVEL_DISPLAY)
 
 VALUE_DISPLAY = {
-    "lreco":      "left-right economics ($\\theta_\\text{lreco}$)",
-    "galtan":     "GAL-TAN ($\\theta_\\text{galtan}$)",
+    "lreco":      "socio-economic ($\\theta_\\text{lreco}$)",
+    "galtan":     "socio-cultural ($\\theta_\\text{galtan}$)",
     "socio_ecol": "socio-ecological ($\\theta_\\text{ecol}$)",
 }
 
@@ -103,25 +103,8 @@ L.append("% Requires: booktabs, longtable")
 L.append("")
 L.append("{\\footnotesize")
 L.append("\\setlength{\\tabcolsep}{4pt}")
+L.append("\\setlength{\\LTcapwidth}{\\textwidth}")  # full-width caption (default 4in)
 L.append("\\begin{longtable}{lllll}")
-L.append(
-    "\\caption{Framing ($\\delta$) and value-moderation ($\\theta$) effects with "
-    "pooled versus country-specific parameters. \\emph{Pooled}: a single "
-    "$\\delta$ and $\\theta$ for both countries (the specification used in the "
-    "main text). \\emph{China}, \\emph{Switzerland}: country-specific estimates "
-    "from a model in which $\\delta_c = \\delta + \\tfrac{1}{2}s_c\\Delta\\delta$ "
-    "and $\\theta_c = \\theta + \\tfrac{1}{2}s_c\\Delta\\theta$ "
-    "($s_c = -1$ China, $+1$ Switzerland), with "
-    "$\\Delta\\theta \\sim \\mathcal{N}(0, \\tau_v)$ partially pooled within each "
-    "value dimension $v$ and $\\Delta\\delta \\sim \\mathcal{N}(0, 0.5)$. "
-    "\\emph{Difference}: $\\Delta\\delta$, $\\Delta\\theta$; bold where the "
-    f"{_prob:.0%} HDI excludes zero. Cells: posterior mean [{_prob:.0%} HDI]. "
-    "$\\theta$ is in units of the latent value scale. "
-    f"PSIS-LOO: $\\Delta\\text{{ELPD}}$ (country-specific $-$ pooled) $= "
-    f"{d_elpd:.1f}$ (SE ${d_se:.1f}$).}}".replace("%", "\\%")
-)
-L.append("\\label{tab:country_specific_effects}")
-L.append("\\\\")
 L.append("\\toprule")
 L.append(header)
 L.append("\\midrule")
@@ -138,6 +121,24 @@ L.append(f"\\multicolumn{{{ncol}}}{{r}}{{\\textit{{\\small Continued on next pag
 L.append("\\endfoot")
 L.append("")
 L.append("\\bottomrule")
+L.append("\\addlinespace[8pt]")  # space between table and caption
+# caption below the table: in the last-page foot, so it is printed once
+L.append(
+    "\\caption{Framing ($\\delta$) and value-moderation ($\\theta$) effects with "
+    "pooled versus country-specific parameters. \\emph{Pooled}: a model with a "
+    "single $\\delta$ and $\\theta$ for both countries. \\emph{China}, "
+    "\\emph{Switzerland}: estimates from the model used in the main text, in which $\\delta_c = \\delta + \\tfrac{1}{2}s_c\\Delta\\delta$ "
+    "and $\\theta_c = \\theta + \\tfrac{1}{2}s_c\\Delta\\theta$ "
+    "($s_c = -1$ China, $+1$ Switzerland), with "
+    "$\\Delta\\theta \\sim \\mathcal{N}(0, \\tau_v)$ partially pooled within each "
+    "value dimension $v$ and $\\Delta\\delta \\sim \\mathcal{N}(0, 0.5)$. "
+    "\\emph{Difference}: $\\Delta\\delta$, $\\Delta\\theta$; bold where the "
+    f"{_prob:.0%} HDI excludes zero. Cells: posterior mean [{_prob:.0%} HDI]. "
+    "$\\theta$ is in units of the latent value scale. "
+    f"PSIS-LOO: $\\Delta\\text{{ELPD}}$ (country-specific $-$ pooled) $= "
+    f"{d_elpd:.1f}$ (SE ${d_se:.1f}$).}}".replace("%", "\\%")
+)
+L.append("\\label{tab:country_specific_effects}")
 L.append("\\endlastfoot")
 
 # framing
@@ -170,7 +171,7 @@ for v, title in VALUE_DISPLAY.items():
 L.append("\\addlinespace[6pt]")
 L.append(f"\\multicolumn{{{ncol}}}{{l}}{{\\textit{{Partial-pooling scale of country differences ($\\tau_v$)}}}} \\\\")
 L.append("\\addlinespace[2pt]")
-TAU_LABEL = {"lreco": "Left-right economics", "galtan": "GAL-TAN", "socio_ecol": "Socio-ecological"}
+TAU_LABEL = {"lreco": "Socio-economic", "galtan": "Socio-cultural", "socio_ecol": "Socio-ecological"}
 for v in VALUE_DISPLAY:
     L.append(row(TAU_LABEL[v], DASH, DASH, DASH, cell(pc["tau_theta"].sel(value=v))))
 
